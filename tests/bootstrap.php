@@ -70,7 +70,7 @@ namespace OCP\Lock {
 namespace OCA\ContactDates\AppInfo {
 	// echte Application erbt von OCP\AppFramework\App – für Tests reichen die Konstanten
 	class Application {
-		public const APP_ID = 'contact2dates';
+		public const APP_ID = 'contact_to_dates';
 		public const CALENDAR_URI = 'contact-dates';
 	}
 }

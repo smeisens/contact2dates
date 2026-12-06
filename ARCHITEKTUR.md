@@ -1,6 +1,6 @@
-# Contact2Dates (`contact2dates`) – Geburtstage & Jahrestage pro Adressbuch
+# Contact2Dates (`contact_to_dates`) – Geburtstage & Jahrestage pro Adressbuch
 
-Nextcloud-App, **Version 0.5.0** (Ziel: Nextcloud 35), mit der jeder Nutzer selbst wählt,
+Nextcloud-App, **Version 0.5.1** (Ziel: Nextcloud 35), mit der jeder Nutzer selbst wählt,
 welche Adressbücher und welche Datumsarten in seinen Kalender
 „Geburtstage & Jahrestage" kommen. Apple-Datumsfelder (`itemN.X-ABDATE` +
 `itemN.X-ABLabel`) werden unterstützt.
@@ -149,6 +149,14 @@ Tests: `php tests/run.php`. Server-Tests: siehe `TESTPLAN.md`.
 | Einstellungen | Neues Schema `types[…] = {enabled, mode, template}`, `yearsAhead`. Einstellungen aus 0.1/0.2 (`fields`) werden beim Lesen übernommen. |
 | Objektnamen | Eigene iPhone-Daten nutzen jetzt das **rohe** Label (`-abdate-other` statt `-abdate-sonstiges`), damit sich die Namen bei einem Sprachwechsel nicht ändern. Beim ersten Abgleich nach dem Update werden diese Termine einmalig neu angelegt. |
 | Store | `info.xml` zweisprachig, `README.md`, `CHANGELOG.md`, `STORE.md` (Anleitung zur Veröffentlichung). |
+
+## Änderungen in 0.5.1 – App-ID `contact_to_dates`
+
+App-IDs im App Store dürfen nur Kleinbuchstaben und Unterstriche enthalten
+(Zertifikat-CN, Ordnername im Archiv). `contact2dates` war deshalb nicht
+zulässig. Neue ID `contact_to_dates`, Anzeigename bleibt „Contact2Dates“.
+Übernahme aus `LEGACY_APP_IDS = ['contact2dates', 'contactdates']`, neueste zuerst.
+Namespace, Kalender-URI und Ersatz-UID bleiben wie unten beschrieben unverändert.
 
 ## Änderungen in 0.5.0 – Umbenennung
 

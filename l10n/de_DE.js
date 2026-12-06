@@ -1,5 +1,5 @@
 OC.L10N.register(
-    "contact2dates",
+    "contact_to_dates",
     {
     "Address books": "Adressbücher",
     "Labels from the iPhone": "Etiketten vom iPhone",

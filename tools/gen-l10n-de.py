@@ -86,8 +86,8 @@ de = {
 }
 # Vollständigkeit gegen den Quellcode prüfen
 src = open('src/PersonalSettings.vue').read() + open('lib/Settings/PersonalSection.php').read()
-singles = set(re.findall(r"\bt\('contact2dates',\s*'((?:[^'\\]|\\.)*)'", src)) | set(re.findall(r"->t\('((?:[^'\\]|\\.)*)'", src))
-plurals = {f"_{a}_::_{b}_" for a, b in re.findall(r"\bn\('contact2dates',\s*'((?:[^'\\]|\\.)*)',\s*'((?:[^'\\]|\\.)*)'", src)}
+singles = set(re.findall(r"\bt\('contact_to_dates',\s*'((?:[^'\\]|\\.)*)'", src)) | set(re.findall(r"->t\('((?:[^'\\]|\\.)*)'", src))
+plurals = {f"_{a}_::_{b}_" for a, b in re.findall(r"\bn\('contact_to_dates',\s*'((?:[^'\\]|\\.)*)',\s*'((?:[^'\\]|\\.)*)'", src)}
 need = singles | plurals
 missing = need - de.keys(); extra = de.keys() - need
 assert not missing, f"fehlt: {missing}"

@@ -1,6 +1,6 @@
 {
-	"name": "contact2dates",
-	"version": "0.5.0",
+	"name": "contact_to_dates",
+	"version": "0.5.1",
 	"description": "Geburtstage & Jahrestage aus ausgewählten Adressbüchern als Kalender",
 	"license": "AGPL-3.0-or-later",
 	"private": true,
@@ -14,7 +14,7 @@
 		"dev": "vite --mode development build",
 		"watch": "vite --mode development build --watch",
 		"test:php": "php tests/run.php",
-		"l10n:de": "python3 tools/gen-l10n-de.py contact2dates"
+		"l10n:de": "python3 tools/gen-l10n-de.py contact_to_dates"
 	},
 	"browserslist": [
 		"extends @nextcloud/browserslist-config"

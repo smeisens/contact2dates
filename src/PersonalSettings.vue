@@ -9,60 +9,60 @@
   übersetzbar (Englisch als Basis).
 -->
 <template>
-	<NcSettingsSection :name="t('contact2dates', 'Birthdays & anniversaries')"
-		:description="t('contact2dates', 'Choose which address books and kinds of dates go into the calendar “Birthdays & anniversaries”. The built-in birthday calendar is turned off for you while this is active.')">
+	<NcSettingsSection :name="t('contact_to_dates', 'Birthdays & anniversaries')"
+		:description="t('contact_to_dates', 'Choose which address books and kinds of dates go into the calendar “Birthdays & anniversaries”. The built-in birthday calendar is turned off for you while this is active.')">
 		<NcLoadingIcon v-if="state === 'loading'" :size="32" />
 
 		<NcNoteCard v-else-if="state === 'error'" type="error">
 			{{ loadError }}
-			<NcButton @click="load">{{ t('contact2dates', 'Reload') }}</NcButton>
+			<NcButton @click="load">{{ t('contact_to_dates', 'Reload') }}</NcButton>
 		</NcNoteCard>
 
 		<template v-else>
 			<NcCheckboxRadioSwitch v-model="s.enabled" type="switch">
-				{{ t('contact2dates', 'Enable') }}
+				{{ t('contact_to_dates', 'Enable') }}
 			</NcCheckboxRadioSwitch>
 
-			<fieldset :disabled="!s.enabled" class="contact2dates">
-				<h3>{{ t('contact2dates', 'Address books') }}</h3>
-				<p v-if="addressbooks.length === 0">{{ t('contact2dates', 'No address books found.') }}</p>
+			<fieldset :disabled="!s.enabled" class="contact_to_dates">
+				<h3>{{ t('contact_to_dates', 'Address books') }}</h3>
+				<p v-if="addressbooks.length === 0">{{ t('contact_to_dates', 'No address books found.') }}</p>
 				<NcCheckboxRadioSwitch v-for="ab in addressbooks"
 					:key="ab.id"
 					v-model="s.addressbooks"
 					:value="ab.id">
-					{{ ab.name }}<span v-if="ab.shared"> ({{ t('contact2dates', 'shared') }})</span>
+					{{ ab.name }}<span v-if="ab.shared"> ({{ t('contact_to_dates', 'shared') }})</span>
 				</NcCheckboxRadioSwitch>
 
-				<h3>{{ t('contact2dates', 'Kinds of dates') }}</h3>
-				<p class="contact2dates__hint">
-					{{ t('contact2dates', 'Text in [square brackets] is left out when a value inside it is empty, e.g. the age of a contact without a known year.') }}
-					{{ t('contact2dates', '“Label” is the name of the kind of date in your language, or the label set on the iPhone.') }}
-					{{ t('contact2dates', '{customlabel} is only the label you set yourself on the iPhone and empty otherwise, e.g. {customlabel|firstname} for the birthday of a child entered on the parent’s contact with the child’s name as label.') }}
+				<h3>{{ t('contact_to_dates', 'Kinds of dates') }}</h3>
+				<p class="contact_to_dates__hint">
+					{{ t('contact_to_dates', 'Text in [square brackets] is left out when a value inside it is empty, e.g. the age of a contact without a known year.') }}
+					{{ t('contact_to_dates', '“Label” is the name of the kind of date in your language, or the label set on the iPhone.') }}
+					{{ t('contact_to_dates', '{customlabel} is only the label you set yourself on the iPhone and empty otherwise, e.g. {customlabel|firstname} for the birthday of a child entered on the parent’s contact with the child’s name as label.') }}
 				</p>
 
-				<div v-for="type in typeOrder" :key="type" class="contact2dates__type">
+				<div v-for="type in typeOrder" :key="type" class="contact_to_dates__type">
 					<NcCheckboxRadioSwitch v-model="s.types[type].enabled" type="switch">
 						<strong>{{ typeLabels[type] }}</strong>
 					</NcCheckboxRadioSwitch>
 
-					<div v-if="s.types[type].enabled" class="contact2dates__type-body">
-						<div class="contact2dates__modes">
+					<div v-if="s.types[type].enabled" class="contact_to_dates__type-body">
+						<div class="contact_to_dates__modes">
 							<NcCheckboxRadioSwitch v-model="s.types[type].mode" type="radio" value="recurring" :name="'mode-' + type">
-								{{ t('contact2dates', 'One recurring event') }}
+								{{ t('contact_to_dates', 'One recurring event') }}
 							</NcCheckboxRadioSwitch>
 							<NcCheckboxRadioSwitch v-model="s.types[type].mode" type="radio" value="yearly" :name="'mode-' + type">
-								{{ t('contact2dates', 'Separate events per year (with age)') }}
+								{{ t('contact_to_dates', 'Separate events per year (with age)') }}
 							</NcCheckboxRadioSwitch>
 						</div>
 
 						<div :ref="el => inputs[type] = el">
 							<NcTextField v-model="s.types[type].template"
-								:label="t('contact2dates', 'Title')"
+								:label="t('contact_to_dates', 'Title')"
 								:error="!!previews[type]?.error"
 								:helper-text="previews[type]?.error ?? ''"
 								maxlength="200" />
 						</div>
-						<div class="contact2dates__chips">
+						<div class="contact_to_dates__chips">
 							<NcButton v-for="tok in tokensFor(type)"
 								:key="tok.token"
 								size="small"
@@ -71,74 +71,74 @@
 								+ {{ tok.label }}
 							</NcButton>
 							<NcButton size="small" variant="tertiary" @click="s.types[type].template = defaultTemplates[type]">
-								↺ {{ t('contact2dates', 'Default') }}
+								↺ {{ t('contact_to_dates', 'Default') }}
 							</NcButton>
 						</div>
-						<p v-if="previews[type] && !previews[type].error" class="contact2dates__preview">
-							{{ t('contact2dates', 'Preview') }}:
+						<p v-if="previews[type] && !previews[type].error" class="contact_to_dates__preview">
+							{{ t('contact_to_dates', 'Preview') }}:
 							<strong>{{ s.types[type].mode === 'yearly' ? previews[type].yearly : previews[type].recurring }}</strong>
 						</p>
 					</div>
 				</div>
 
-				<h3>{{ t('contact2dates', 'Labels from the iPhone') }}</h3>
-				<p class="contact2dates__hint">
-					{{ t('contact2dates', 'Dates entered on the iPhone carry a label. Assign each label to a kind of date. If a contact has two dates of the same kind on the same day (e.g. entered on the iPhone and in Nextcloud), only one event is created.') }}
+				<h3>{{ t('contact_to_dates', 'Labels from the iPhone') }}</h3>
+				<p class="contact_to_dates__hint">
+					{{ t('contact_to_dates', 'Dates entered on the iPhone carry a label. Assign each label to a kind of date. If a contact has two dates of the same kind on the same day (e.g. entered on the iPhone and in Nextcloud), only one event is created.') }}
 				</p>
 				<NcLoadingIcon v-if="labelsState === 'loading'" :size="24" />
 				<NcNoteCard v-else-if="labelsState === 'error'" type="error">
-					{{ t('contact2dates', 'Labels could not be loaded.') }}
-					<NcButton @click="loadLabels">{{ t('contact2dates', 'Reload') }}</NcButton>
+					{{ t('contact_to_dates', 'Labels could not be loaded.') }}
+					<NcButton @click="loadLabels">{{ t('contact_to_dates', 'Reload') }}</NcButton>
 				</NcNoteCard>
 				<template v-else-if="labelsState === 'ready'">
-					<p v-if="labels.length === 0">{{ t('contact2dates', 'No labels found in the selected address books.') }}</p>
-					<table v-else class="contact2dates__labels">
+					<p v-if="labels.length === 0">{{ t('contact_to_dates', 'No labels found in the selected address books.') }}</p>
+					<table v-else class="contact_to_dates__labels">
 						<thead>
 							<tr>
-								<th>{{ t('contact2dates', 'Label') }}</th>
-								<th>{{ t('contact2dates', 'Contacts') }}</th>
-								<th>{{ t('contact2dates', 'Kind of date') }}</th>
-								<th>{{ t('contact2dates', 'Label as title') }}</th>
+								<th>{{ t('contact_to_dates', 'Label') }}</th>
+								<th>{{ t('contact_to_dates', 'Contacts') }}</th>
+								<th>{{ t('contact_to_dates', 'Kind of date') }}</th>
+								<th>{{ t('contact_to_dates', 'Label as title') }}</th>
 							</tr>
 						</thead>
 						<tbody>
 							<tr v-for="row in labels" :key="row.key">
 								<td>
 									<strong>{{ row.display }}</strong>
-									<span v-if="!isAssigned(row)" class="contact2dates__badge">{{ t('contact2dates', 'new') }}</span>
+									<span v-if="!isAssigned(row)" class="contact_to_dates__badge">{{ t('contact_to_dates', 'new') }}</span>
 								</td>
-								<td class="contact2dates__muted">
+								<td class="contact_to_dates__muted">
 									{{ row.count }}<span v-if="row.example"> · {{ row.example }}</span>
 								</td>
 								<td>
 									<select :value="labelType(row)"
-										:aria-label="t('contact2dates', 'Kind of date for {label}', { label: row.display })"
+										:aria-label="t('contact_to_dates', 'Kind of date for {label}', { label: row.display })"
 										@change="setLabel(row, { type: $event.target.value })">
 										<option v-for="tp in labelTargets" :key="tp" :value="tp">
-											{{ tp === 'ignore' ? t('contact2dates', 'Ignore') : typeLabels[tp] }}{{ tp === row.default ? ' (' + t('contact2dates', 'default') + ')' : '' }}
+											{{ tp === 'ignore' ? t('contact_to_dates', 'Ignore') : typeLabels[tp] }}{{ tp === row.default ? ' (' + t('contact_to_dates', 'default') + ')' : '' }}
 										</option>
 									</select>
 									<NcButton v-if="row.suggestion && !isAssigned(row) && row.suggestion !== labelType(row)"
 										size="small"
 										variant="tertiary"
 										@click="setLabel(row, { type: row.suggestion })">
-										{{ t('contact2dates', 'Suggestion: {type}', { type: typeLabels[row.suggestion] }) }}
+										{{ t('contact_to_dates', 'Suggestion: {type}', { type: typeLabels[row.suggestion] }) }}
 									</NcButton>
-									<p v-if="labelType(row) !== 'ignore' && !s.types[labelType(row)]?.enabled" class="contact2dates__warning">
-										{{ t('contact2dates', 'This kind of date is switched off above.') }}
+									<p v-if="labelType(row) !== 'ignore' && !s.types[labelType(row)]?.enabled" class="contact_to_dates__warning">
+										{{ t('contact_to_dates', 'This kind of date is switched off above.') }}
 									</p>
 								</td>
 								<td>
 									<NcCheckboxRadioSwitch :model-value="labelAsTitle(row)"
 										:disabled="labelType(row) === 'ignore'"
 										@update:model-value="v => setLabel(row, { asTitle: v })">
-										<span class="hidden-visually">{{ t('contact2dates', 'Label as title') }}</span>
+										<span class="hidden-visually">{{ t('contact_to_dates', 'Label as title') }}</span>
 									</NcCheckboxRadioSwitch>
 									<NcButton v-if="s.labels[row.key]"
 										size="small"
 										variant="tertiary"
-										:aria-label="t('contact2dates', 'Reset assignment')"
-										:title="t('contact2dates', 'Reset assignment')"
+										:aria-label="t('contact_to_dates', 'Reset assignment')"
+										:title="t('contact_to_dates', 'Reset assignment')"
 										@click="resetLabel(row)">
 										↺
 									</NcButton>
@@ -146,48 +146,48 @@
 							</tr>
 						</tbody>
 					</table>
-					<p class="contact2dates__hint">
-						{{ t('contact2dates', '“Label as title”: the event is called exactly like the label, e.g. “✝ Hannes”, without the title template.') }}
+					<p class="contact_to_dates__hint">
+						{{ t('contact_to_dates', '“Label as title”: the event is called exactly like the label, e.g. “✝ Hannes”, without the title template.') }}
 					</p>
 					<NcCheckboxRadioSwitch v-model="s.mergeExactDates" type="switch">
-						{{ t('contact2dates', 'Merge “Other dates” with a date from Nextcloud on exactly the same day (day, month and year)') }}
+						{{ t('contact_to_dates', 'Merge “Other dates” with a date from Nextcloud on exactly the same day (day, month and year)') }}
 					</NcCheckboxRadioSwitch>
-					<p class="contact2dates__hint">
-						{{ t('contact2dates', 'Example: a date of death entered in Nextcloud and the same date with the iPhone label “Other” give one event “date of death”.') }}
+					<p class="contact_to_dates__hint">
+						{{ t('contact_to_dates', 'Example: a date of death entered in Nextcloud and the same date with the iPhone label “Other” give one event “date of death”.') }}
 					</p>
 					<NcButton size="small" @click="loadLabels">
-						{{ t('contact2dates', 'Search labels again') }}
+						{{ t('contact_to_dates', 'Search labels again') }}
 					</NcButton>
 					<NcNoteCard v-if="labelsFailed > 0" type="warning">
-						{{ n('contact2dates', '%n address book could not be read', '%n address books could not be read', labelsFailed) }}
+						{{ n('contact_to_dates', '%n address book could not be read', '%n address books could not be read', labelsFailed) }}
 					</NcNoteCard>
 				</template>
 
 				<template v-if="anyYearly">
-					<h3>{{ t('contact2dates', 'Separate events') }}</h3>
+					<h3>{{ t('contact_to_dates', 'Separate events') }}</h3>
 					<NcSelect v-model="yearsAhead"
 						:options="yearsOptions"
 						label="label"
-						:input-label="t('contact2dates', 'Create events for')"
+						:input-label="t('contact_to_dates', 'Create events for')"
 						:clearable="false" />
 				</template>
 
-				<h3>{{ t('contact2dates', 'Reminder') }}</h3>
+				<h3>{{ t('contact_to_dates', 'Reminder') }}</h3>
 				<NcSelect v-model="reminder"
 					:options="reminderOptions"
 					label="label"
-					:input-label="t('contact2dates', 'Reminder')"
+					:input-label="t('contact_to_dates', 'Reminder')"
 					:clearable="false" />
 			</fieldset>
 
 			<NcNoteCard type="info">
-				{{ t('contact2dates', 'You can add your own events to this calendar; they are kept. Changes to generated events are overwritten at the next synchronisation.') }}
+				{{ t('contact_to_dates', 'You can add your own events to this calendar; they are kept. Changes to generated events are overwritten at the next synchronisation.') }}
 			</NcNoteCard>
 
-			<h3>{{ t('contact2dates', 'Status') }}</h3>
-			<p class="contact2dates__status">
+			<h3>{{ t('contact_to_dates', 'Status') }}</h3>
+			<p class="contact_to_dates__status">
 				{{ statusText }}
-				<span v-if="saving"> · {{ t('contact2dates', 'saving …') }}</span>
+				<span v-if="saving"> · {{ t('contact_to_dates', 'saving …') }}</span>
 			</p>
 		</template>
 	</NcSettingsSection>
@@ -207,8 +207,8 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 
-const url = generateUrl('/apps/contact2dates/settings')
-const previewUrl = generateUrl('/apps/contact2dates/preview')
+const url = generateUrl('/apps/contact_to_dates/settings')
+const previewUrl = generateUrl('/apps/contact_to_dates/preview')
 const state = ref('loading')          // loading | error | ready
 const loadError = ref('')
 const s = ref({})
@@ -225,21 +225,21 @@ let stopWatch = null
 
 const typeOrder = ['BDAY', 'ANNIVERSARY', 'DEATHDATE', 'X-ABDATE']
 const typeLabels = {
-	BDAY: '🎂 ' + t('contact2dates', 'Birthdays'),
-	ANNIVERSARY: '💍 ' + t('contact2dates', 'Anniversaries'),
-	DEATHDATE: t('contact2dates', 'Dates of death'),
-	'X-ABDATE': '📅 ' + t('contact2dates', 'Other dates (iPhone)'),
+	BDAY: '🎂 ' + t('contact_to_dates', 'Birthdays'),
+	ANNIVERSARY: '💍 ' + t('contact_to_dates', 'Anniversaries'),
+	DEATHDATE: t('contact_to_dates', 'Dates of death'),
+	'X-ABDATE': '📅 ' + t('contact_to_dates', 'Other dates (iPhone)'),
 }
 const baseTokens = [
-	{ token: '{name}', label: t('contact2dates', 'Full name') },
-	{ token: '{nickname|firstname}', label: t('contact2dates', 'Nickname or first name') },
-	{ token: '{firstname}', label: t('contact2dates', 'First name') },
-	{ token: '{lastname}', label: t('contact2dates', 'Last name') },
-	{ token: '{year}', label: t('contact2dates', 'Year') },
-	{ token: '{age}', label: t('contact2dates', 'Age / years') },
-	{ token: '{ordinal}', label: t('contact2dates', 'Ordinal (e.g. 22nd)') },
-	{ token: '{label}', label: t('contact2dates', 'Label') },
-	{ token: '{customlabel|firstname}', label: t('contact2dates', 'iPhone label or first name') },
+	{ token: '{name}', label: t('contact_to_dates', 'Full name') },
+	{ token: '{nickname|firstname}', label: t('contact_to_dates', 'Nickname or first name') },
+	{ token: '{firstname}', label: t('contact_to_dates', 'First name') },
+	{ token: '{lastname}', label: t('contact_to_dates', 'Last name') },
+	{ token: '{year}', label: t('contact_to_dates', 'Year') },
+	{ token: '{age}', label: t('contact_to_dates', 'Age / years') },
+	{ token: '{ordinal}', label: t('contact_to_dates', 'Ordinal (e.g. 22nd)') },
+	{ token: '{label}', label: t('contact_to_dates', 'Label') },
+	{ token: '{customlabel|firstname}', label: t('contact_to_dates', 'iPhone label or first name') },
 ]
 // 0.3.2: {label} für alle Datumsarten (Geburtstag, Jahrestag, Todestag, iPhone-Bezeichnung)
 function tokensFor() {
@@ -247,7 +247,7 @@ function tokensFor() {
 }
 
 // ─── 0.4.0 Etiketten vom iPhone ─────────────────────────────────────────
-const labelsUrl = generateUrl('/apps/contact2dates/labels')
+const labelsUrl = generateUrl('/apps/contact_to_dates/labels')
 const labels = ref([])
 const labelsState = ref('idle')       // idle | loading | error | ready
 const labelsFailed = ref(0)
@@ -286,10 +286,10 @@ watch(() => s.value.addressbooks?.join(','), (now, before) => {
 })
 
 const reminderOptions = [
-	{ value: null, label: t('contact2dates', 'None') },
-	{ value: 'PT9H', label: t('contact2dates', 'On the day, 9:00') },
-	{ value: '-PT15H', label: t('contact2dates', 'The day before, 9:00') },
-	{ value: '-P6DT15H', label: t('contact2dates', 'One week before, 9:00') },
+	{ value: null, label: t('contact_to_dates', 'None') },
+	{ value: 'PT9H', label: t('contact_to_dates', 'On the day, 9:00') },
+	{ value: '-PT15H', label: t('contact_to_dates', 'The day before, 9:00') },
+	{ value: '-P6DT15H', label: t('contact_to_dates', 'One week before, 9:00') },
 ]
 const reminder = computed({
 	get: () => reminderOptions.find(o => o.value === s.value.reminder) ?? reminderOptions[0],
@@ -298,8 +298,8 @@ const reminder = computed({
 const yearsOptions = [1, 2, 3, 4, 5].map(y => ({
 	value: y,
 	label: y === 1
-		? t('contact2dates', 'this year only')
-		: n('contact2dates', 'this year and the next year', 'this year and the next %n years', y - 1),
+		? t('contact_to_dates', 'this year only')
+		: n('contact_to_dates', 'this year and the next year', 'this year and the next %n years', y - 1),
 }))
 const yearsAhead = computed({
 	get: () => yearsOptions.find(o => o.value === s.value.yearsAhead) ?? yearsOptions[1],
@@ -312,38 +312,38 @@ const statusText = computed(() => {
 	const st = status.value
 	switch (st.state) {
 	case 'ok':
-		return t('contact2dates', 'Last synchronised: {time} · {events} events from {contacts} contacts · no errors',
+		return t('contact_to_dates', 'Last synchronised: {time} · {events} events from {contacts} contacts · no errors',
 			{ time: fmt(st.lastSuccess), events: st.events, contacts: st.contactsOk })
 	case 'partial': {
-		const parts = [t('contact2dates', 'Last attempt: {time}', { time: fmt(st.lastAttempt) })]
+		const parts = [t('contact_to_dates', 'Last attempt: {time}', { time: fmt(st.lastAttempt) })]
 		if (st.contactsFailed > 0) {
-			parts.push(n('contact2dates', '%n contact could not be processed – its existing events are kept',
+			parts.push(n('contact_to_dates', '%n contact could not be processed – its existing events are kept',
 				'%n contacts could not be processed – their existing events are kept', st.contactsFailed))
 		}
 		if (st.writeFailures > 0) {
-			parts.push(n('contact2dates', '%n calendar change failed – will be retried',
+			parts.push(n('contact_to_dates', '%n calendar change failed – will be retried',
 				'%n calendar changes failed – will be retried', st.writeFailures))
 		}
 		if (st.lastError) {
-			parts.push(t('contact2dates', 'Error: {error}', { error: st.lastError }))
+			parts.push(t('contact_to_dates', 'Error: {error}', { error: st.lastError }))
 		}
 		if (st.lastSuccess) {
-			parts.push(t('contact2dates', 'last without errors: {time}', { time: fmt(st.lastSuccess) }))
+			parts.push(t('contact_to_dates', 'last without errors: {time}', { time: fmt(st.lastSuccess) }))
 		}
 		return parts.join(' · ')
 	}
 	case 'disabled':
-		return t('contact2dates', 'Disabled')
+		return t('contact_to_dates', 'Disabled')
 	default:
 		return s.value.enabled
-			? t('contact2dates', 'Synchronisation is scheduled (runs with the next background job)')
-			: t('contact2dates', 'Never synchronised')
+			? t('contact_to_dates', 'Synchronisation is scheduled (runs with the next background job)')
+			: t('contact_to_dates', 'Never synchronised')
 	}
 })
 
 function messageFor(e, fallback) {
 	if (e?.response?.status === 401) {
-		return t('contact2dates', 'Session expired – please reload the page.')
+		return t('contact_to_dates', 'Session expired – please reload the page.')
 	}
 	return e?.response?.data?.message ?? fallback
 }
@@ -368,7 +368,7 @@ async function load() {
 		stopWatch = watch(s, scheduleSave, { deep: true })
 		loadLabels()
 	} catch (e) {
-		loadError.value = messageFor(e, t('contact2dates', 'Settings could not be loaded.'))
+		loadError.value = messageFor(e, t('contact_to_dates', 'Settings could not be loaded.'))
 		state.value = 'error'
 	}
 }
@@ -391,9 +391,9 @@ async function save() {
 	try {
 		const { data } = await axios.put(url, { settings: s.value })
 		status.value = data.status ?? status.value
-		showSuccess(t('contact2dates', 'Saved – the calendar will be updated with the next background job'))
+		showSuccess(t('contact_to_dates', 'Saved – the calendar will be updated with the next background job'))
 	} catch (e) {
-		showError(messageFor(e, t('contact2dates', 'Saving failed')))
+		showError(messageFor(e, t('contact_to_dates', 'Saving failed')))
 	} finally {
 		saving.value = false
 		if (pending) {
@@ -411,7 +411,7 @@ function schedulePreview(type, delay = 400) {
 			const { data } = await axios.post(previewUrl, { template: s.value.types[type].template, type })
 			previews[type] = data
 		} catch (e) {
-			previews[type] = { error: messageFor(e, t('contact2dates', 'Invalid title')) }
+			previews[type] = { error: messageFor(e, t('contact_to_dates', 'Invalid title')) }
 		}
 	}, delay)
 }
@@ -446,44 +446,44 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.contact2dates__type {
+.contact_to_dates__type {
 	margin-block: 12px;
 	padding-block: 8px;
 	border-top: 1px solid var(--color-border);
 }
-.contact2dates__type-body {
+.contact_to_dates__type-body {
 	padding-inline-start: 32px;
 	max-width: 640px;
 }
-.contact2dates__modes {
+.contact_to_dates__modes {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 4px 24px;
 	margin-block-end: 8px;
 }
-.contact2dates__chips {
+.contact_to_dates__chips {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 4px;
 	margin-block: 4px;
 }
-.contact2dates__labels {
+.contact_to_dates__labels {
 	border-collapse: collapse;
 	margin-block: 8px;
 }
-.contact2dates__labels th,
-.contact2dates__labels td {
+.contact_to_dates__labels th,
+.contact_to_dates__labels td {
 	padding: 4px 12px 4px 0;
 	text-align: start;
 	vertical-align: top;
 }
-.contact2dates__labels td {
+.contact_to_dates__labels td {
 	border-top: 1px solid var(--color-border);
 }
-.contact2dates__labels select {
+.contact_to_dates__labels select {
 	min-width: 220px;
 }
-.contact2dates__badge {
+.contact_to_dates__badge {
 	margin-inline-start: 6px;
 	padding: 0 6px;
 	border-radius: var(--border-radius-pill, 12px);
@@ -491,13 +491,13 @@ onUnmounted(() => {
 	color: var(--color-primary-element-light-text);
 	font-size: 0.85em;
 }
-.contact2dates__warning {
+.contact_to_dates__warning {
 	color: var(--color-warning-text, var(--color-warning));
 	margin: 2px 0 0;
 }
-.contact2dates__hint,
-.contact2dates__muted,
-.contact2dates__preview {
+.contact_to_dates__hint,
+.contact_to_dates__muted,
+.contact_to_dates__preview {
 	color: var(--color-text-maxcontrast);
 }
 </style>

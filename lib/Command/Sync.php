@@ -2,9 +2,9 @@
 declare(strict_types=1);
 
 // NEU (0.2.0) – zum Testen und für die Fehlersuche:
-//   occ contact2dates:sync <uid>      einen Nutzer sofort abgleichen
-//   occ contact2dates:sync --all      alle aktiven Nutzer
-//   occ contact2dates:sync <uid> --status   nur Status anzeigen
+//   occ contact_to_dates:sync <uid>      einen Nutzer sofort abgleichen
+//   occ contact_to_dates:sync --all      alle aktiven Nutzer
+//   occ contact_to_dates:sync <uid> --status   nur Status anzeigen
 
 namespace OCA\ContactDates\Command;
 
@@ -28,7 +28,7 @@ class Sync extends Command {
 	}
 
 	protected function configure(): void {
-		$this->setName('contact2dates:sync')
+		$this->setName('contact_to_dates:sync')
 			->setDescription('Geburtstage & Jahrestage für Nutzer abgleichen')
 			->addArgument('uid', InputArgument::OPTIONAL, 'Nutzer-ID')
 			->addOption('all', null, InputOption::VALUE_NONE, 'alle aktiven Nutzer')

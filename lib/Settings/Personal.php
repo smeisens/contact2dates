@@ -12,8 +12,8 @@ use OCP\Util;
 
 class Personal implements ISettings {
 	public function getForm(): TemplateResponse {
-		Util::addScript(Application::APP_ID, Application::APP_ID . '-main');   // js/contact2dates-main.mjs (Vite-Build)
-		Util::addStyle(Application::APP_ID, Application::APP_ID . '-main');    // css/contact2dates-main.css
+		Util::addScript(Application::APP_ID, Application::APP_ID . '-main');   // js/contact_to_dates-main.mjs (Vite-Build)
+		Util::addStyle(Application::APP_ID, Application::APP_ID . '-main');    // css/contact_to_dates-main.css
 		Util::addTranslations(Application::APP_ID);                           // l10n/<sprache>.js (0.3.0)
 		return new TemplateResponse(Application::APP_ID, 'personal');
 	}

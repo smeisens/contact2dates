@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1
+- App id `contact_to_dates`: app ids in the Nextcloud App Store may only contain
+  lowercase letters and underscores, so `contact2dates` was not allowed. The
+  name “Contact2Dates” stays.
+- Settings are taken over from `contact2dates` (0.5.0) or `contactdates` (≤ 0.4.x)
+
 ## 0.5.0
 - Renamed: app id `contact2dates` (previously `contactdates`), name “Contact2Dates”
 - Settings of the previous app are taken over automatically on first use; the

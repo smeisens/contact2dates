@@ -2,4 +2,4 @@
 import { createApp } from 'vue'
 import PersonalSettings from './PersonalSettings.vue'
 
-createApp(PersonalSettings).mount('#contact2dates-settings')
+createApp(PersonalSettings).mount('#contact_to_dates-settings')

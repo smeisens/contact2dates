@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
       xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
-	<id>contact2dates</id>
+	<id>contact_to_dates</id>
 	<name>Contact2Dates – Birthdays &amp; Anniversaries</name>
 	<name lang="de">Contact2Dates – Geburtstage &amp; Jahrestage</name>
 	<summary>Birthdays and anniversaries from selected address books – with age, custom titles and iPhone dates</summary>
@@ -28,7 +28,7 @@ Replaces the built-in birthday calendar only for users who enable it.]]></descri
 - Aktualisiert sofort bei Kontaktänderungen; selbst eingetragene Termine bleiben erhalten
 
 Ersetzt den eingebauten Geburtstagskalender nur für Nutzer, die die App aktivieren.]]></description>
-	<version>0.5.0</version>
+	<version>0.5.1</version>
 	<licence>agpl</licence>
 	<author>Sigi</author>
 	<namespace>ContactDates</namespace>

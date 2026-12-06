@@ -3,10 +3,10 @@ declare(strict_types=1);
 
 // NEU – JSON-Endpunkte für die Einstellungsseite.
 // Routen per Attribut (VORHANDEN ab NC 29), keine routes.php nötig.
-//   GET  /apps/contact2dates/settings
-//   PUT  /apps/contact2dates/settings
-//   POST /apps/contact2dates/preview     (0.3.0) Titelvorschau + Prüfung einer Vorlage
-//   GET  /apps/contact2dates/labels      (0.4.0) Übersicht der iPhone-Etiketten
+//   GET  /apps/contact_to_dates/settings
+//   PUT  /apps/contact_to_dates/settings
+//   POST /apps/contact_to_dates/preview     (0.3.0) Titelvorschau + Prüfung einer Vorlage
+//   GET  /apps/contact_to_dates/labels      (0.4.0) Übersicht der iPhone-Etiketten
 
 namespace OCA\ContactDates\Controller;
 

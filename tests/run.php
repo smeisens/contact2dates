@@ -53,7 +53,7 @@ function env(): object {
 	$e->sync = new SyncService($e->cal, $e->card, $e->bs, $e->settings, new EventBuilder(),
 		$e->gm, $e->um, $e->cfg, $e->lock, $e->jobs, $e->log);
 	$e->enable = function (string $uid, array $books) use ($e): void {
-		$e->uc->setValueString($uid, 'contact2dates', 'settings', json_encode(
+		$e->uc->setValueString($uid, 'contact_to_dates', 'settings', json_encode(
 			['enabled' => true, 'addressbooks' => $books]));
 	};
 	return $e;
@@ -333,12 +333,12 @@ test('Sperre belegt: Live-Änderung schreibt nicht, plant Voll-Abgleich', functi
 	$e->card->cards[1] = ['x.vcf' => card('ux', '1980-01-01')];
 	($e->enable)('alice', [1]);
 	$e->jobs->clear();
-	$e->lock->held['contact2dates/sync/alice'] = true;          // anderer Prozess läuft
+	$e->lock->held['contact_to_dates/sync/alice'] = true;          // anderer Prozess läuft
 	$e->sync->onCardChanged(1, 'x.vcf', $e->card->cards[1]['x.vcf']);
 	eq([], $e->cal->objectsOf('alice'));
 	eq(['alice'], $e->jobs->uids());
 	eq(null, $e->sync->syncUser('alice'), 'Voll-Abgleich gesperrt → null');
-	unset($e->lock->held['contact2dates/sync/alice']);
+	unset($e->lock->held['contact_to_dates/sync/alice']);
 	$e->sync->syncUser('alice');
 	eq(1, count($e->cal->objectsOf('alice')));
 });
@@ -377,7 +377,7 @@ test('Aktivieren schaltet eingebauten Kalender nur für den Nutzer ab; Deaktivie
 	eq(null, $e->cal->getCalendarByUri('principals/users/alice', 'contact_birthdays'));
 	ok($e->cal->getCalendarByUri('principals/users/bob', 'contact_birthdays') !== null, 'bob unberührt');
 
-	$e->uc->setValueString('alice', 'contact2dates', 'settings', json_encode(['enabled' => false]));
+	$e->uc->setValueString('alice', 'contact_to_dates', 'settings', json_encode(['enabled' => false]));
 	$e->sync->syncUser('alice');
 	eq('yes', $e->cfg->getUserValue('alice', 'dav', 'generateBirthdayCalendar', 'x'));
 	eq(['alice'], $e->bs->synced, 'eingebauter Kalender neu aufgebaut');
@@ -389,7 +389,7 @@ test('Hatte der Nutzer den eingebauten Kalender schon aus, bleibt er aus', funct
 	$e->cfg->setUserValue('alice', 'dav', 'generateBirthdayCalendar', 'no');
 	($e->enable)('alice', []);
 	$e->sync->syncUser('alice');
-	$e->uc->setValueString('alice', 'contact2dates', 'settings', json_encode(['enabled' => false]));
+	$e->uc->setValueString('alice', 'contact_to_dates', 'settings', json_encode(['enabled' => false]));
 	$e->sync->syncUser('alice');
 	eq('no', $e->cfg->getUserValue('alice', 'dav', 'generateBirthdayCalendar', 'x'));
 	eq([], $e->bs->synced);
@@ -616,7 +616,7 @@ test('0.3.0 Datumserkennung', function () {
 
 test('0.3.0 Alte Einstellungen (fields) werden übernommen', function () {
 	$e = env();
-	$e->uc->setValueString('alice', 'contact2dates', 'settings', json_encode(
+	$e->uc->setValueString('alice', 'contact_to_dates', 'settings', json_encode(
 		['enabled' => true, 'addressbooks' => [3], 'fields' => ['BDAY' => true, 'ANNIVERSARY' => false, 'DEATHDATE' => true, 'X-ABDATE' => false], 'reminder' => 'PT9H']));
 	$s = $e->settings->get('alice');
 	eq(true, $s['enabled']);
@@ -735,7 +735,7 @@ test('0.4.0 Einstellungen: labels speichern, Standard leer, Altbestand ohne labe
 	eq($s['labels'], $e->settings->get('alice')['labels'], 'gespeichert');
 	ok(in_array('alice', $e->jobs->uids(), true), 'Voll-Abgleich eingeplant');
 	throws(fn () => $e->settings->set('alice', ['labels' => ['x' => ['type' => 'nein']]], [1]), InvalidArgumentException::class, 'ungültig');
-	$e->uc->setValueString('bob', 'contact2dates', 'settings', json_encode(['enabled' => true, 'addressbooks' => [1]]));
+	$e->uc->setValueString('bob', 'contact_to_dates', 'settings', json_encode(['enabled' => true, 'addressbooks' => [1]]));
 	eq([], $e->settings->get('bob')['labels'], 'Einstellungen aus 0.3 ohne labels');
 });
 
@@ -849,8 +849,8 @@ test('0.5.0 Umbenennung: Einstellungen und eingebauter Kalender werden einmalig 
 	eq(true, $s['enabled']);
 	eq([1], $s['addressbooks']);
 	eq('PT9H', $s['reminder']);
-	ok($e->uc->getValueString('alice', 'contact2dates', 'settings') !== '', 'unter neuer ID gespeichert');
-	eq('yes', $e->cfg->getUserValue('alice', 'contact2dates', 'builtin_prev'), 'Zustand eingebauter Kalender übernommen');
+	ok($e->uc->getValueString('alice', 'contact_to_dates', 'settings') !== '', 'unter neuer ID gespeichert');
+	eq('yes', $e->cfg->getUserValue('alice', 'contact_to_dates', 'builtin_prev'), 'Zustand eingebauter Kalender übernommen');
 
 	$e->sync->syncUser('alice');
 	eq(1, count($e->cal->calendars), 'kein zweiter Kalender');
@@ -863,6 +863,15 @@ test('0.5.0 Umbenennung: Einstellungen und eingebauter Kalender werden einmalig 
 	eq(false, $e->settings->get('alice')['enabled'], 'keine zweite Übernahme');
 	$e->sync->syncUser('alice');
 	eq('yes', $e->cfg->getUserValue('alice', 'dav', 'generateBirthdayCalendar'), 'Ausschalten stellt eingebauten Kalender wieder her');
+});
+
+test('0.5.1 Übernahme auch von 0.5.0 (contact2dates), neuere ID hat Vorrang', function () {
+	$e = env();
+	$e->uc->setValueString('bob', 'contactdates', 'settings', json_encode(['enabled' => true, 'reminder' => 'PT9H']));
+	$e->uc->setValueString('bob', 'contact2dates', 'settings', json_encode(['enabled' => true, 'reminder' => '-PT15H']));
+	$e->cfg->setUserValue('bob', 'contact2dates', 'builtin_prev', 'no');
+	eq('-PT15H', $e->settings->get('bob')['reminder'], 'contact2dates vor contactdates');
+	eq('no', $e->cfg->getUserValue('bob', 'contact_to_dates', 'builtin_prev'));
 });
 
 // ─── Ausführen ───────────────────────────────────────────────────────────

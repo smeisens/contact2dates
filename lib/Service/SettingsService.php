@@ -23,8 +23,8 @@ use OCP\Config\IUserConfig;
 use OCP\IConfig;
 
 class SettingsService {
-	/** 0.5.0: alte App-ID vor der Umbenennung in contact2dates */
-	public const LEGACY_APP_ID = 'contactdates';
+	/** Frühere App-IDs, neueste zuerst (0.5.0: contact2dates, bis 0.4.x: contactdates) */
+	public const LEGACY_APP_IDS = ['contact2dates', 'contactdates'];
 	public const MODES = ['recurring', 'yearly'];
 	public const ALLOWED_REMINDERS = [null, 'PT9H', '-PT15H', '-P6DT15H'];
 	private const MAX_ADDRESSBOOKS = 500;
@@ -120,24 +120,27 @@ class SettingsService {
 	/**
 	 * Gespeicherte Einstellungen. 0.5.0: Gibt es unter der neuen App-ID noch nichts,
 	 * werden Einstellungen und der gemerkte Zustand des eingebauten Kalenders
-	 * EINMALIG von der alten App "contactdates" übernommen. Der Kalender selbst hat
+	 * EINMALIG von einer früheren App-ID übernommen (LEGACY_APP_IDS). Der Kalender selbst hat
 	 * dieselbe interne Adresse und wird so ohne Neuanlage weiterverwendet.
 	 */
 	private function rawSettings(string $uid): string {
 		$raw = $this->userConfig->getValueString($uid, Application::APP_ID, 'settings', '');
-		if ($raw !== '' || Application::APP_ID === self::LEGACY_APP_ID) {
+		if ($raw !== '') {
 			return $raw;
 		}
-		$legacy = $this->userConfig->getValueString($uid, self::LEGACY_APP_ID, 'settings', '');
-		if ($legacy === '') {
-			return '';
+		foreach (self::LEGACY_APP_IDS as $old) {
+			$legacy = $this->userConfig->getValueString($uid, $old, 'settings', '');
+			if ($legacy === '') {
+				continue;
+			}
+			$this->userConfig->setValueString($uid, Application::APP_ID, 'settings', $legacy);
+			$prev = (string)$this->config->getUserValue($uid, $old, 'builtin_prev', '');
+			if ($prev !== '' && (string)$this->config->getUserValue($uid, Application::APP_ID, 'builtin_prev', '') === '') {
+				$this->config->setUserValue($uid, Application::APP_ID, 'builtin_prev', $prev);
+			}
+			return $legacy;
 		}
-		$this->userConfig->setValueString($uid, Application::APP_ID, 'settings', $legacy);
-		$prev = (string)$this->config->getUserValue($uid, self::LEGACY_APP_ID, 'builtin_prev', '');
-		if ($prev !== '' && (string)$this->config->getUserValue($uid, Application::APP_ID, 'builtin_prev', '') === '') {
-			$this->config->setUserValue($uid, Application::APP_ID, 'builtin_prev', $prev);
-		}
-		return $legacy;
+		return '';
 	}
 
 	/**

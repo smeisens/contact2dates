@@ -1,4 +1,4 @@
-# Testplan contact2dates 0.5.0
+# Testplan contact_to_dates 0.5.1
 
 ## A. Automatische Tests (ohne Nextcloud)
 

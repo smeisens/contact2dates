@@ -1,5 +1,5 @@
 // Nach dem Muster von nextcloud/app_template.
-// Ergebnis: js/contact2dates-main.mjs und css/contact2dates-main.css
+// Ergebnis: js/contact_to_dates-main.mjs und css/contact_to_dates-main.css
 // (Namen aus der App-ID in appinfo/info.xml + Einstiegspunkt "main").
 import { createAppConfig } from '@nextcloud/vite-config'
 import { join, resolve } from 'node:path'

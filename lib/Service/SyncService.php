@@ -64,7 +64,7 @@ class SyncService {
 					$wanted = $this->builder->build($cardData, $this->settingsWithLang($uid), $prefix);
 				} catch (\Throwable $e) {
 					// Karte nicht verarbeitbar → vorhandene Termine NICHT anfassen
-					$this->logger->warning('contact2dates: card could not be processed', SafeLog::context($e, $prefix));
+					$this->logger->warning('contact_to_dates: card could not be processed', SafeLog::context($e, $prefix));
 					// 0.2.1: Fehler auch im Status sichtbar machen
 					$this->settings->setStatus($uid, [
 						'state' => 'partial',
@@ -176,7 +176,7 @@ class SyncService {
 					$protected[] = SyncPlan::bookPrefix($bookId);   // ganzes Buch schützen
 					$failed++;
 					$lastError = SafeLog::describe($e, 'addressbook ' . $bookId);
-					$this->logger->warning('contact2dates: address book could not be read', SafeLog::context($e, 'addressbook ' . $bookId));
+					$this->logger->warning('contact_to_dates: address book could not be read', SafeLog::context($e, 'addressbook ' . $bookId));
 					continue;
 				}
 				foreach ($cards as $card) {
@@ -188,7 +188,7 @@ class SyncService {
 						$protected[] = $prefix;                   // letzter guter Stand bleibt
 						$failed++;
 						$lastError = SafeLog::describe($e, $prefix);
-						$this->logger->warning('contact2dates: card could not be processed', SafeLog::context($e, $prefix));
+						$this->logger->warning('contact_to_dates: card could not be processed', SafeLog::context($e, $prefix));
 					}
 				}
 			}
@@ -226,7 +226,7 @@ class SyncService {
 				$this->calDav->deleteCalendarObject($calId, $uri, CalDavBackend::CALENDAR_TYPE_CALENDAR, true);
 			} catch (\Throwable $e) {
 				$failures++;
-				$this->logger->warning('contact2dates: delete failed', SafeLog::context($e, $uri));
+				$this->logger->warning('contact_to_dates: delete failed', SafeLog::context($e, $uri));
 			}
 		}
 		foreach ($plan['update'] as $uri => $ics) {
@@ -234,7 +234,7 @@ class SyncService {
 				$this->calDav->updateCalendarObject($calId, $uri, $ics);
 			} catch (\Throwable $e) {
 				$failures++;
-				$this->logger->warning('contact2dates: update failed', SafeLog::context($e, $uri));
+				$this->logger->warning('contact_to_dates: update failed', SafeLog::context($e, $uri));
 			}
 		}
 		foreach ($plan['create'] as $uri => $ics) {
@@ -242,7 +242,7 @@ class SyncService {
 				$this->calDav->createCalendarObject($calId, $uri, $ics);
 			} catch (\Throwable $e) {
 				$failures++;
-				$this->logger->warning('contact2dates: create failed', SafeLog::context($e, $uri));
+				$this->logger->warning('contact_to_dates: create failed', SafeLog::context($e, $uri));
 			}
 		}
 		return $failures;
@@ -256,9 +256,9 @@ class SyncService {
 	 * neuesten Stand). Die Sperre wird auch bei Exceptions freigegeben.
 	 */
 	private function withLock(string $uid, callable $fn): mixed {
-		$path = 'contact2dates/sync/' . $uid;
+		$path = 'contact_to_dates/sync/' . $uid;
 		try {
-			$this->locking->acquireLock($path, ILockingProvider::LOCK_EXCLUSIVE, 'contact2dates sync ' . $uid);
+			$this->locking->acquireLock($path, ILockingProvider::LOCK_EXCLUSIVE, 'contact_to_dates sync ' . $uid);
 		} catch (LockedException) {
 			$this->queueFullSync($uid);
 			return null;
@@ -302,12 +302,12 @@ class SyncService {
 				]);
 			} catch (\Throwable $e) {
 				// evtl. hat ein paralleler Prozess ihn gerade angelegt → unten erneut lesen
-				$this->logger->info('contact2dates: createCalendar failed, re-reading', SafeLog::context($e, Application::CALENDAR_URI));
+				$this->logger->info('contact_to_dates: createCalendar failed, re-reading', SafeLog::context($e, Application::CALENDAR_URI));
 			}
 			$cal = $this->getOwnCalendar($uid);
 		}
 		if ($cal === null || !isset($cal['id'])) {
-			throw new \RuntimeException('contact2dates: calendar could not be created');
+			throw new \RuntimeException('contact_to_dates: calendar could not be created');
 		}
 		return (int)$cal['id'];
 	}

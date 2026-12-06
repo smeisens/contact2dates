@@ -19,7 +19,7 @@ use OCP\AppFramework\Bootstrap\IBootstrap;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
 
 class Application extends App implements IBootstrap {
-	public const APP_ID = 'contact2dates';
+	public const APP_ID = 'contact_to_dates';
 	public const CALENDAR_URI = 'contact-dates';
 
 	public function __construct() {

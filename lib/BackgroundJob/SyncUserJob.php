@@ -23,7 +23,7 @@ class SyncUserJob extends QueuedJob {
 	protected function run($argument): void {
 		$uid = is_array($argument) ? ($argument['uid'] ?? null) : null;
 		if (!is_string($uid) || $uid === '') {
-			$this->logger->warning('contact2dates: SyncUserJob with invalid argument');
+			$this->logger->warning('contact_to_dates: SyncUserJob with invalid argument');
 			return;
 		}
 		$this->sync->syncUser($uid);   // prüft selbst, ob es den Nutzer gibt; bei Sperre neu eingeplant

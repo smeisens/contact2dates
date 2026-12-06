@@ -65,7 +65,7 @@ class CardListener implements IEventListener {
 			}
 		} catch (\Throwable $e) {
 			// Ein Fehler hier darf das Speichern des Kontakts nie verhindern
-			$this->logger->error('contact2dates: event handling failed', SafeLog::context($e, $event::class));
+			$this->logger->error('contact_to_dates: event handling failed', SafeLog::context($e, $event::class));
 		}
 	}
 
