@@ -1,0 +1,63 @@
+BEGIN:VCARD
+VERSION:3.0
+N:Huber;Hannes;;;
+FN:Hannes Huber
+BDAY:1950-06-01
+DEATHDATE:2019-03-04
+item1.X-ABDATE:2019-03-04
+item1.X-ABLabel:✝ Hannes
+UID:test-z1
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Huber;Gerti;;;
+FN:Gerti Huber
+item1.X-ABDATE:2019-03-04
+item1.X-ABLabel:✝️ Hannes
+UID:test-z2
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Huber;Maria;;;
+FN:Maria Huber
+DEATHDATE:--0910
+item1.X-ABDATE:2001-09-10
+item1.X-ABLabel:Sterbetag
+UID:test-z3
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Ignoriert;Ida;;;
+FN:Ida Ignoriert
+BDAY:1990-04-04
+item1.X-ABDATE:2010-07-26
+item1.X-ABLabel:Namenstag
+UID:test-z4
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Schmidt;Hannes;;;
+FN:Hannes Schmidt
+DEATHDATE:2010-11-02
+item1.X-ABDATE:2010-11-02
+item1.X-ABLabel:_$!<Other>!$_
+UID:test-z5
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Ohnejahr;Olga;;;
+FN:Olga Ohnejahr
+DEATHDATE:2012-05-05
+item1.X-ABDATE;X-APPLE-OMIT-YEAR=1604:1604-05-05
+item1.X-ABLabel:_$!<Other>!$_
+UID:test-z6
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Muster;Max;;;
+FN:Max Muster
+BDAY:1980-05-17
+item1.X-ABDATE:2012-09-03
+item1.X-ABLabel:Moritz
+UID:test-z7
+END:VCARD

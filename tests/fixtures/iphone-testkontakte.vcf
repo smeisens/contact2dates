@@ -1,0 +1,38 @@
+BEGIN:VCARD
+VERSION:3.0
+N:Muster;Max;;;
+FN:Max Muster
+BDAY:1980-05-17
+item1.X-ABDATE;type=pref:2004-08-12
+item1.X-ABLabel:_$!<Anniversary>!$_
+item2.X-ABDATE:2010-03-19
+item2.X-ABLabel:Namenstag
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Ohnejahr;Erika;;;
+FN:Erika Ohnejahr
+BDAY;X-APPLE-OMIT-YEAR=1604:1604-11-02
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Schalttag;Leo;;;
+FN:Leo Schalttag
+BDAY:1996-02-29
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Zweimal;Anna;;;
+FN:Anna Zweimal
+item1.X-ABDATE:2015-06-01
+item1.X-ABLabel:_$!<Other>!$_
+item2.X-ABDATE:2018-09-09
+item2.X-ABLabel:_$!<Other>!$_
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Ausgeschlossen;Otto;;;
+FN:Otto Ausgeschlossen
+BDAY:1970-01-15
+X-NC-EXCLUDE-FROM-BIRTHDAY-CALENDAR:TRUE
+END:VCARD
