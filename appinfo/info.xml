@@ -28,7 +28,7 @@ Replaces the built-in birthday calendar only for users who enable it.]]></descri
 - Aktualisiert sofort bei Kontaktänderungen; selbst eingetragene Termine bleiben erhalten
 
 Ersetzt den eingebauten Geburtstagskalender nur für Nutzer, die die App aktivieren.]]></description>
-	<version>0.6.0</version>
+	<version>0.6.1</version>
 	<licence>agpl</licence>
 	<author>Sigi</author>
 	<namespace>ContactToDates</namespace>

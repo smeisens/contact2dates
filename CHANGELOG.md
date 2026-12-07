@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1
+- Recreating a deleted generated event: the old event is only removed permanently
+  if it is verifiably in the trash bin. If another client has just created a visible
+  event under the same address, nothing is deleted; it is reported as a write error.
+
 ## 0.6.0
 - Clean-up before the first public release: settings and calendars of the
   earlier test versions (app ids `contactdates`, `contact2dates`) are no longer

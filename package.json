@@ -1,6 +1,6 @@
 {
 	"name": "contact_to_dates",
-	"version": "0.6.0",
+	"version": "0.6.1",
 	"description": "Geburtstage & Jahrestage aus ausgewählten Adressbüchern als Kalender",
 	"license": "AGPL-3.0-or-later",
 	"private": true,

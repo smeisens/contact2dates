@@ -1061,6 +1061,42 @@ test('0.6.0 Deaktivieren: Fehler bei einem Nutzer hält die anderen nicht auf', 
 	eq('yes', $e->cfg->getUserValue('bob', 'dav', 'generateBirthdayCalendar', 'x'), 'bob trotzdem wiederhergestellt');
 });
 
+test('0.6.1 Paralleler Client legt sichtbares Objekt unter derselben Adresse an → wird nie gelöscht', function () {
+	$e = env();
+	$e->card->addBook(1, 'alice', 'kontakte');
+	$e->card->cards[1] = ['a.vcf' => card('ua', '1980-01-01')];
+	($e->enable)('alice', [1]);
+	$e->sync->syncUser('alice');
+	$id = $e->cal->getCalendarByUri('principals/users/alice', 'contact_to_dates')['id'];
+	$uri = SyncPlan::prefix(1, 'b.vcf') . '.ics';
+	$e->card->cards[1]['b.vcf'] = card('ub', '1990-02-02');
+	// genau zwischen Lesen der Liste und Anlegen schreibt ein anderer Client dorthin
+	$done = false;
+	$e->cal->beforeCreate = function ($cal, $u) use ($e, $uri, &$done): void {
+		if ($u === $uri && !$done) {                                     // genau einmal
+			$done = true;
+			$e->cal->objects[$cal][$uri] = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:fremd\nEND:VEVENT\nEND:VCALENDAR";
+		}
+	};
+	$st = $e->sync->syncUser('alice');
+	ok(str_contains($e->cal->objects[$id][$uri], 'UID:fremd'), 'fremdes sichtbares Objekt unverändert');
+	eq(1, $st['writeFailures'], 'als Schreibfehler gemeldet statt gelöscht');
+	ok(in_array('alice', $e->jobs->uids(), true) || $st['state'] === 'partial', 'sichtbar im Status');
+});
+
+test('0.6.1 Papierkorb-Fall weiterhin: gelöschter App-Termin wird ersetzt', function () {
+	$e = env();
+	$e->card->addBook(1, 'alice', 'kontakte');
+	$e->card->cards[1] = ['a.vcf' => card('ua', '1980-01-01')];
+	($e->enable)('alice', [1]);
+	$e->sync->syncUser('alice');
+	$id = $e->cal->getCalendarByUri('principals/users/alice', 'contact_to_dates')['id'];
+	$uri = SyncPlan::prefix(1, 'a.vcf') . '.ics';
+	$e->cal->deleteCalendarObject($id, $uri);
+	eq(0, $e->sync->syncUser('alice')['writeFailures']);
+	ok(isset($e->cal->objects[$id][$uri]) && !isset($e->cal->trash[$id][$uri]), 'ersetzt');
+});
+
 // ─── Ausführen ───────────────────────────────────────────────────────────
 foreach ($tests as $name => $fn) {
 	try {

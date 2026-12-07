@@ -146,7 +146,12 @@ namespace OCA\DAV\CalDAV {
 			}
 			return $out;
 		}
+		/** Testhilfe: läuft vor jedem Anlegen (z. B. um einen parallelen Client zu simulieren) */
+		public ?\Closure $beforeCreate = null;
 		public function createCalendarObject($calendarId, $objectUri, $calendarData, $calendarType = self::CALENDAR_TYPE_CALENDAR) {
+			if ($this->beforeCreate !== null) {
+				($this->beforeCreate)($calendarId, $objectUri);
+			}
 			if (isset($this->trash[$calendarId][$objectUri])) {
 				throw new \RuntimeException('Forbidden: URI belongs to a trashed object');
 			}

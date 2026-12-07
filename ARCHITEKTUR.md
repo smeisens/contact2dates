@@ -1,6 +1,6 @@
 # Contact2Dates (`contact_to_dates`) – Geburtstage & Jahrestage pro Adressbuch
 
-Nextcloud-App, **Version 0.6.0** (Ziel: Nextcloud 35), mit der jeder Nutzer selbst wählt,
+Nextcloud-App, **Version 0.6.1** (Ziel: Nextcloud 35), mit der jeder Nutzer selbst wählt,
 welche Adressbücher und welche Datumsarten in seinen Kalender
 „Geburtstage & Jahrestage" kommen. Apple-Datumsfelder (`itemN.X-ABDATE` +
 `itemN.X-ABLabel`) werden unterstützt.
@@ -150,6 +150,41 @@ Tests: `php tests/run.php`. Server-Tests: siehe `TESTPLAN.md`.
 | Einstellungen | Neues Schema `types[…] = {enabled, mode, template}`, `yearsAhead`. |
 | Objektnamen | Eigene iPhone-Daten nutzen jetzt das **rohe** Label (`-abdate-other` statt `-abdate-sonstiges`), damit sich die Namen bei einem Sprachwechsel nicht ändern. Beim ersten Abgleich nach dem Update werden diese Termine einmalig neu angelegt. |
 | Store | `info.xml` zweisprachig, `README.md`, `CHANGELOG.md`, `STORE.md` (Anleitung zur Veröffentlichung). |
+
+## Änderungen in 0.6.1
+
+Anlass: zweite externe Prüfung (ChatGPT).
+
+- `createObject()`: Nach einem fehlgeschlagenen Anlegen wird nur noch gelöscht,
+  wenn das Objekt nachweislich im Papierkorb liegt: `getCalendarObject()` findet
+  es (sieht auch den Papierkorb), `getCalendarObjects()` (nur sichtbare) aber
+  nicht. Vorher konnte ein Objekt, das ein anderer Client genau zwischen dem
+  Lesen der Liste und dem Anlegen sichtbar unter derselben Adresse angelegt hat,
+  endgültig gelöscht werden. Zusätzlich: nur Adressen im App-Format.
+
+## Entscheidung: Eigentum nur über den Objektnamen, keine Kennung im Termin
+
+Mehrfach vorgeschlagen (externe Prüfungen 0.5.1 und 0.6.0): zusätzlich eine
+Kennung wie `X-CONTACT2DATES-GENERATED:TRUE` in jeden Termin schreiben und vor
+dem Ändern/Löschen prüfen. Bewusst **nicht** umgesetzt:
+
+1. **Die Kennung geht beim Bearbeiten verloren.** Viele Clients (u. a. iOS)
+   speichern unbekannte `X-`-Felder beim Bearbeiten nicht mit. Ein bearbeiteter
+   App-Termin hätte dann keine Kennung mehr; die App würde ihn nie wieder
+   aktualisieren und nie löschen, auch nicht nach Löschen des Kontakts. Die
+   Kennung würde die Datenintegrität also verschlechtern.
+2. **Keine reale Bedrohung.** Clients vergeben zufällige Namen (UUIDs). Ein Name
+   `ab<ID>-<32 hex>[-…].ics` entsteht nie zufällig, sondern nur absichtlich, und
+   zwar im App-Kalender des Nutzers. Wer dort schreiben darf (der Nutzer selbst
+   oder jemand mit Schreibfreigabe), kann Termine ohnehin direkt ändern oder
+   löschen. Es wird keine Berechtigungsgrenze überschritten.
+3. **Kosten.** `getCalendarObjects()` liefert keinen Inhalt; die Kennung zu
+   prüfen hieße, Termine einzeln zu laden.
+
+Schutz besteht stattdessen über: vollständig verankertes Namensmuster
+(`SyncPlan::isOwned`), Anlegen nur von Namen in diesem Format, Bereichsprüfung
+pro Karte/Adressbuch, geschützte Prefixe bei Lesefehlern, Papierkorb-Prüfung
+beim Ersetzen.
 
 ## Änderungen in 0.6.0 – Altlasten entfernt
 

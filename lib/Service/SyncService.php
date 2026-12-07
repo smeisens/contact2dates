@@ -278,20 +278,36 @@ class SyncService {
 	 * Anlegen mit Papierkorb-Fall: Hat der Nutzer einen App-Termin gelöscht, liegt
 	 * er im Papierkorb. getCalendarObjects() zeigt ihn nicht, die Adresse ist aber
 	 * belegt und createCalendarObject() wirft Forbidden – bei jedem Abgleich wieder.
-	 * Nur wenn das Anlegen scheitert (keine Zusatzabfrage im Normalfall): Gibt es
-	 * unter der Adresse ein unsichtbares Objekt, endgültig löschen und genau einmal
-	 * erneut anlegen. $uri ist laut SyncPlan immer ein App-Name.
+	 * Nur wenn das Anlegen scheitert (keine Zusatzabfrage im Normalfall) und das
+	 * Objekt NACHWEISLICH im Papierkorb liegt, wird es endgültig gelöscht und genau
+	 * einmal erneut angelegt. "Im Papierkorb" heißt: getCalendarObject() findet es
+	 * (sieht auch den Papierkorb), die Liste der sichtbaren Objekte enthält es aber
+	 * nicht. 0.6.1: Diese zweite Prüfung schließt das Zeitfenster, in dem ein
+	 * anderer Client zwischen dem Lesen der Liste und dem Anlegen ein sichtbares
+	 * Objekt unter derselben Adresse anlegt – das wird nie gelöscht.
 	 */
 	private function createObject(int $calId, string $uri, string $ics): void {
 		try {
 			$this->calDav->createCalendarObject($calId, $uri, $ics);
 		} catch (\Throwable $e) {
-			if ($this->calDav->getCalendarObject($calId, $uri) === null) {
-				throw $e;                                         // anderer Grund (z. B. UID-Konflikt)
+			if (!SyncPlan::isOwned($uri)
+				|| $this->calDav->getCalendarObject($calId, $uri) === null
+				|| $this->isVisible($calId, $uri)) {
+				throw $e;                                         // kein Papierkorb-Fall: nichts löschen
 			}
 			$this->calDav->deleteCalendarObject($calId, $uri, CalDavBackend::CALENDAR_TYPE_CALENDAR, true);
 			$this->calDav->createCalendarObject($calId, $uri, $ics);
 		}
+	}
+
+	/** Ist das Objekt sichtbar (nicht im Papierkorb)? getCalendarObjects() blendet den Papierkorb aus. */
+	private function isVisible(int $calId, string $uri): bool {
+		foreach ($this->calDav->getCalendarObjects($calId) as $obj) {
+			if (($obj['uri'] ?? null) === $uri) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// ─── Sperre ────────────────────────────────────────────────────────
