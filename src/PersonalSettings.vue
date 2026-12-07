@@ -9,8 +9,8 @@
   übersetzbar (Englisch als Basis).
 -->
 <template>
-	<NcSettingsSection :name="t('contact_to_dates', 'Birthdays & anniversaries')"
-		:description="t('contact_to_dates', 'Choose which address books and kinds of dates go into the calendar “Birthdays & anniversaries”. The built-in birthday calendar is turned off for you while this is active.')">
+	<NcSettingsSection :name="t('contact_to_dates', 'Birthdays & Anniversaries')"
+		:description="t('contact_to_dates', 'Choose which address books and kinds of dates go into the calendar “Birthdays & Anniversaries”. The built-in birthday calendar is turned off for you while this is active.')">
 		<NcLoadingIcon v-if="state === 'loading'" :size="32" />
 
 		<NcNoteCard v-else-if="state === 'error'" type="error">
@@ -182,6 +182,7 @@
 
 			<NcNoteCard type="info">
 				{{ t('contact_to_dates', 'You can add your own events to this calendar; they are kept. Changes to generated events are overwritten at the next synchronisation.') }}
+				{{ t('contact_to_dates', 'While the app is enabled, the calendar is restored if it is deleted in the Calendar app. To remove it, turn the app off here.') }}
 			</NcNoteCard>
 
 			<h3>{{ t('contact_to_dates', 'Status') }}</h3>
@@ -221,6 +222,13 @@ const inputs = {}                     // type → Wrapper-Element des Textfelds
 let pending = false
 let timer = null
 const previewTimers = {}
+// 0.5.2: Reihenfolge der Antworten absichern. Jede Vorschau-Anfrage bekommt eine
+// laufende Nummer; eine ältere Antwort, die nach einer neueren eintrifft, wird verworfen.
+const previewSeq = {}                 // type → Nummer der letzten gesendeten Anfrage
+const previewPending = {}             // type → true, solange die Vorschau zur aktuellen Vorlage fehlt
+let saveBlocked = false               // Speichern wartete auf Vorschau oder hatte einen Vorlagenfehler
+let labelsSeq = 0
+let labelsBooks = null                // Adressbücher, für die die Etiketten zuletzt geladen wurden
 let stopWatch = null
 
 const typeOrder = ['BDAY', 'ANNIVERSARY', 'DEATHDATE', 'X-ABDATE']
@@ -254,16 +262,24 @@ const labelsFailed = ref(0)
 const labelTargets = [...typeOrder, 'ignore']
 
 async function loadLabels() {
+	const seq = ++labelsSeq
 	labelsState.value = 'loading'
+	labelsBooks = booksKey()
 	try {
 		const { data } = await axios.get(labelsUrl)
+		if (seq !== labelsSeq) {
+			return                        // inzwischen neu angefordert
+		}
 		labels.value = data.labels ?? []
 		labelsFailed.value = data.failedAddressbooks ?? 0
 		labelsState.value = 'ready'
 	} catch (e) {
-		labelsState.value = 'error'
+		if (seq === labelsSeq) {
+			labelsState.value = 'error'
+		}
 	}
 }
+const booksKey = () => [...(s.value.addressbooks ?? [])].sort((a, b) => a - b).join(',')
 const labelEntry = (row) => s.value.labels?.[row.key]
 const isAssigned = (row) => !!labelEntry(row)
 const labelType = (row) => labelEntry(row)?.type ?? row.default
@@ -278,12 +294,7 @@ function resetLabel(row) {
 	delete copy[row.key]
 	s.value.labels = copy
 }
-// Neu gewählte Adressbücher → Etiketten neu einlesen (nach dem Speichern)
-watch(() => s.value.addressbooks?.join(','), (now, before) => {
-	if (before !== undefined && labelsState.value === 'ready') {
-		setTimeout(loadLabels, 1500)
-	}
-})
+// Neu gewählte Adressbücher → Etiketten neu einlesen, sobald gespeichert ist (siehe save())
 
 const reminderOptions = [
 	{ value: null, label: t('contact_to_dates', 'None') },
@@ -333,7 +344,9 @@ const statusText = computed(() => {
 		return parts.join(' · ')
 	}
 	case 'disabled':
-		return t('contact_to_dates', 'Disabled')
+		return st.calendarKept
+			? t('contact_to_dates', 'Disabled · The calendar was kept because it contains events you added yourself. You can delete it in the Calendar app.')
+			: t('contact_to_dates', 'Disabled')
 	default:
 		return s.value.enabled
 			? t('contact_to_dates', 'Synchronisation is scheduled (runs with the next background job)')
@@ -380,9 +393,14 @@ function scheduleSave() {
 
 async function save() {
 	timer = null
-	if (typeOrder.some(tp => previews[tp]?.error)) {
-		return                        // ungültige Vorlage → nicht speichern, Fehler steht am Feld
+	// 0.5.2: Vorschau zur aktuellen Vorlage noch unterwegs oder Vorlage ungültig →
+	// jetzt nicht speichern, aber vormerken. Sobald alle Vorschauen ohne Fehler da
+	// sind, wird das Speichern nachgeholt (siehe schedulePreview).
+	if (typeOrder.some(tp => previewPending[tp] || previews[tp]?.error)) {
+		saveBlocked = true
+		return
 	}
+	saveBlocked = false
 	if (saving.value) {
 		pending = true
 		return
@@ -392,6 +410,9 @@ async function save() {
 		const { data } = await axios.put(url, { settings: s.value })
 		status.value = data.status ?? status.value
 		showSuccess(t('contact_to_dates', 'Saved – the calendar will be updated with the next background job'))
+		if (labelsBooks !== null && labelsBooks !== booksKey()) {
+			loadLabels()                  // andere Adressbücher gespeichert → Etiketten neu einlesen
+		}
 	} catch (e) {
 		showError(messageFor(e, t('contact_to_dates', 'Saving failed')))
 	} finally {
@@ -406,12 +427,23 @@ async function save() {
 // ─── Vorschau / Platzhalter ─────────────────────────────────────────────
 function schedulePreview(type, delay = 400) {
 	clearTimeout(previewTimers[type])
+	previewPending[type] = true
 	previewTimers[type] = setTimeout(async () => {
+		const seq = previewSeq[type] = (previewSeq[type] ?? 0) + 1
+		let result
 		try {
 			const { data } = await axios.post(previewUrl, { template: s.value.types[type].template, type })
-			previews[type] = data
+			result = data
 		} catch (e) {
-			previews[type] = { error: messageFor(e, t('contact_to_dates', 'Invalid title')) }
+			result = { error: messageFor(e, t('contact_to_dates', 'Invalid title')) }
+		}
+		if (seq !== previewSeq[type]) {
+			return                        // veraltete Antwort, eine neuere ist unterwegs oder schon da
+		}
+		previews[type] = result
+		previewPending[type] = false
+		if (saveBlocked && !typeOrder.some(tp => previewPending[tp] || previews[tp]?.error)) {
+			scheduleSave()                // zurückgehaltenes Speichern nachholen
 		}
 	}, delay)
 }

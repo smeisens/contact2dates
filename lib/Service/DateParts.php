@@ -5,7 +5,7 @@ declare(strict_types=1);
 // Unterstützt 1980-05-17, 19800517, mit Uhrzeit, --05-17 / --0517 (ohne Jahr),
 // 1604-… bzw. X-APPLE-OMIT-YEAR (Apple: Jahr unbekannt).
 
-namespace OCA\ContactDates\Service;
+namespace OCA\ContactToDates\Service;
 
 final class DateParts {
 	/** @return array{year: ?int, month: int, day: int}|null */

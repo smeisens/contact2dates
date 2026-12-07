@@ -10,7 +10,7 @@ declare(strict_types=1);
 //   - Fehlerart (Klassenname)
 //   - Codestelle (Datei:Zeile), damit die Fehlersuche möglich bleibt
 
-namespace OCA\ContactDates\Service;
+namespace OCA\ContactToDates\Service;
 
 final class SafeLog {
 	public static function context(\Throwable $e, string $object = ''): array {

@@ -15,10 +15,10 @@ declare(strict_types=1);
 //    Termine anlegt oder löscht, statt Sonderlogik pro Fall.
 //  - Status pro Nutzer.
 
-namespace OCA\ContactDates\Service;
+namespace OCA\ContactToDates\Service;
 
-use OCA\ContactDates\AppInfo\Application;
-use OCA\ContactDates\BackgroundJob\SyncUserJob;
+use OCA\ContactToDates\AppInfo\Application;
+use OCA\ContactToDates\BackgroundJob\SyncUserJob;
 use OCA\DAV\CalDAV\BirthdayService;   // VORHANDEN – nur für Ein/Aus des eingebauten Kalenders
 use OCA\DAV\CalDAV\CalDavBackend;     // VORHANDEN (intern)
 use OCA\DAV\CardDAV\CardDavBackend;   // VORHANDEN (intern)
@@ -149,8 +149,15 @@ class SyncService {
 		return $this->withLock($uid, function () use ($uid): array {
 			$s = $this->settingsWithLang($uid);
 			if (!$s['enabled']) {
-				$this->disableForUser($uid);
-				return $this->settings->setStatus($uid, ['state' => 'disabled']);
+				[$kept, $failures] = $this->disableForUser($uid);
+				if ($failures > 0) {
+					$this->queueFullSync($uid);                  // Löschen später erneut versuchen
+				}
+				return $this->settings->setStatus($uid, [
+					'state' => 'disabled',
+					'calendarKept' => $kept,
+					'writeFailures' => $failures,
+				]);
 			}
 
 			$this->switchBuiltinOff($uid);
@@ -206,6 +213,25 @@ class SyncService {
 				'writeFailures' => $writeFailures,
 				'events' => count($deduped),             // gewünschte Termine nach UID-Bereinigung
 				'lastError' => $lastError,
+				'calendarKept' => false,
+			]);
+		});
+	}
+
+	/**
+	 * Die App wird vom Admin deaktiviert (Aufräumschritt, siehe
+	 * Migration\DeactivateAll): wie Ausschalten durch den Nutzer – App-Termine
+	 * weg, leerer Kalender in den Papierkorb, eingebauter Geburtstagskalender
+	 * zurück. Die Einstellungen bleiben, damit beim Wiederaktivieren alles wie
+	 * vorher ist (Migration\QueueSyncAll plant dann den Abgleich ein).
+	 */
+	public function deactivateUser(string $uid): void {
+		$this->withLock($uid, function () use ($uid): void {
+			[$kept, $failures] = $this->disableForUser($uid);
+			$this->settings->setStatus($uid, [
+				'state' => 'disabled',
+				'calendarKept' => $kept,
+				'writeFailures' => $failures,
 			]);
 		});
 	}
@@ -216,7 +242,7 @@ class SyncService {
 	private function apply(int $calId, array $wanted, string $scope, array $protected): int {
 		$existing = [];
 		foreach ($this->calDav->getCalendarObjects($calId) as $obj) {
-			$existing[$obj['uri']] = trim((string)$obj['etag'], '"');   // ETag = md5(ICS)  PRÜFEN
+			$existing[$obj['uri']] = trim((string)$obj['etag'], '"');   // ETag = md5(ICS), am Server bestätigt (2. Lauf schreibt nichts)
 		}
 		$plan = SyncPlan::compute($existing, $wanted, $scope, $protected);
 
@@ -239,13 +265,33 @@ class SyncService {
 		}
 		foreach ($plan['create'] as $uri => $ics) {
 			try {
-				$this->calDav->createCalendarObject($calId, $uri, $ics);
+				$this->createObject($calId, $uri, $ics);
 			} catch (\Throwable $e) {
 				$failures++;
 				$this->logger->warning('contact_to_dates: create failed', SafeLog::context($e, $uri));
 			}
 		}
 		return $failures;
+	}
+
+	/**
+	 * Anlegen mit Papierkorb-Fall: Hat der Nutzer einen App-Termin gelöscht, liegt
+	 * er im Papierkorb. getCalendarObjects() zeigt ihn nicht, die Adresse ist aber
+	 * belegt und createCalendarObject() wirft Forbidden – bei jedem Abgleich wieder.
+	 * Nur wenn das Anlegen scheitert (keine Zusatzabfrage im Normalfall): Gibt es
+	 * unter der Adresse ein unsichtbares Objekt, endgültig löschen und genau einmal
+	 * erneut anlegen. $uri ist laut SyncPlan immer ein App-Name.
+	 */
+	private function createObject(int $calId, string $uri, string $ics): void {
+		try {
+			$this->calDav->createCalendarObject($calId, $uri, $ics);
+		} catch (\Throwable $e) {
+			if ($this->calDav->getCalendarObject($calId, $uri) === null) {
+				throw $e;                                         // anderer Grund (z. B. UID-Konflikt)
+			}
+			$this->calDav->deleteCalendarObject($calId, $uri, CalDavBackend::CALENDAR_TYPE_CALENDAR, true);
+			$this->calDav->createCalendarObject($calId, $uri, $ics);
+		}
 	}
 
 	// ─── Sperre ────────────────────────────────────────────────────────
@@ -280,6 +326,9 @@ class SyncService {
 
 	// ─── Kalender ─────────────────────────────────────────────────────
 
+	/** Eigenschaft, unter der CalDavBackend den Papierkorb-Zeitpunkt liefert */
+	private const DELETED_AT = '{http://nextcloud.com/ns}deleted-at';
+
 	private function getOwnCalendar(string $uid): ?array {
 		$principal = 'principals/users/' . $uid;
 		$cal = $this->calDav->getCalendarByUri($principal, Application::CALENDAR_URI);
@@ -292,6 +341,16 @@ class SyncService {
 
 	private function ensureCalendar(string $uid): int {
 		$cal = $this->getOwnCalendar($uid);
+		// Hat der Nutzer den Kalender in der Kalender-App gelöscht, liegt er im
+		// Papierkorb: getCalendarByUri() liefert ihn trotzdem (keine Prüfung auf
+		// deleted_at), die Adresse bleibt belegt. Ohne diese Prüfung schriebe die App
+		// unsichtbar in den Papierkorb. Solange die App an ist, wird er deshalb
+		// wiederhergestellt (nichts geht verloren); entfernen = App ausschalten.
+		if ($cal !== null && !empty($cal[self::DELETED_AT])) {
+			$this->calDav->restoreCalendar((int)$cal['id']);
+			$this->logger->info('contact_to_dates: calendar restored from trash bin');
+			$cal = $this->getOwnCalendar($uid);
+		}
 		if ($cal === null) {
 			try {
 				// gleiche Eigenschaften wie BirthdayService::ensureCalendarExists()
@@ -306,8 +365,8 @@ class SyncService {
 			}
 			$cal = $this->getOwnCalendar($uid);
 		}
-		if ($cal === null || !isset($cal['id'])) {
-			throw new \RuntimeException('contact_to_dates: calendar could not be created');
+		if ($cal === null || !isset($cal['id']) || !empty($cal[self::DELETED_AT])) {
+			throw new \RuntimeException('contact_to_dates: calendar could not be created or restored');
 		}
 		return (int)$cal['id'];
 	}
@@ -327,21 +386,42 @@ class SyncService {
 		}
 	}
 
-	/** App für Nutzer aus: eigenen Kalender weg, vorherigen Zustand wiederherstellen. */
-	private function disableForUser(string $uid): void {
+	/**
+	 * App für Nutzer aus, vorherigen Zustand des eingebauten Kalenders wiederherstellen.
+	 *
+	 * 0.5.2: Gelöscht werden NUR die von der App erzeugten Termine (gleiche
+	 * Eigentumsprüfung wie beim Abgleich). Der Kalender selbst wird nur gelöscht,
+	 * wenn danach nichts mehr darin ist (in den Papierkorb, siehe unten; beim
+	 * Wiedereinschalten holt ensureCalendar() ihn zurück). Händisch eingetragene Termine bleiben
+	 * damit erhalten; beim Wiedereinschalten wird der Kalender weiterverwendet.
+	 *
+	 * @return array{0:bool,1:int}  [Kalender behalten?, fehlgeschlagene Löschungen]
+	 */
+	private function disableForUser(string $uid): array {
+		$kept = false;
+		$failures = 0;
 		$cal = $this->getOwnCalendar($uid);
 		if ($cal !== null) {
-			$this->calDav->deleteCalendar((int)$cal['id'], true);
+			$calId = (int)$cal['id'];
+			$failures = $this->apply($calId, [], '', []);
+			if ($failures === 0 && $this->calDav->getCalendarObjects($calId) === []) {
+				// in den Papierkorb, nicht endgültig: getCalendarObjects() sieht keine
+				// Termine im Papierkorb, darunter evtl. selbst eingetragene
+				$this->calDav->deleteCalendar($calId, false);
+			} else {
+				$kept = true;                                    // eigene Einträge (oder Löschfehler)
+			}
 		}
 		$prev = $this->config->getUserValue($uid, Application::APP_ID, 'builtin_prev', '');
 		if ($prev === '') {
-			return;
+			return [$kept, $failures];
 		}
 		$this->config->deleteUserValue($uid, Application::APP_ID, 'builtin_prev');
 		$this->config->setUserValue($uid, 'dav', 'generateBirthdayCalendar', $prev);
 		if ($prev === 'yes') {
 			$this->birthdayService->syncUser($uid);                    // VORHANDEN
 		}
+		return [$kept, $failures];
 	}
 
 	// ─── Betroffene Nutzer ───────────────────────────────────────────────

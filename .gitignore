@@ -4,3 +4,9 @@ node_modules/
 *.tar.gz
 *.zip
 build.log
+# Schlüssel und Zertifikatsanfragen nie einchecken
+*.key
+*.pem
+*.csr
+*.p12
+.env*

@@ -20,6 +20,10 @@ de = {
  "“Label as title”: the event is called exactly like the label, e.g. “✝ Hannes”, without the title template.":
    "„Etikett als Titel“: Der Termin heißt genau wie das Etikett, z. B. „✝ Hannes“, ohne Titelvorlage.",
  "Search labels again": "Etiketten neu einlesen",
+ "While the app is enabled, the calendar is restored if it is deleted in the Calendar app. To remove it, turn the app off here.":
+   "Solange die App eingeschaltet ist, wird der Kalender wiederhergestellt, wenn er in der Kalender-App gelöscht wird. Zum Entfernen schalte die App hier aus.",
+ "Disabled · The calendar was kept because it contains events you added yourself. You can delete it in the Calendar app.":
+   "Ausgeschaltet · Der Kalender wurde behalten, weil er selbst eingetragene Termine enthält. Du kannst ihn in der Kalender-App löschen.",
  "iPhone label or first name": "iPhone-Etikett oder Vorname",
  "{customlabel} is only the label you set yourself on the iPhone and empty otherwise, e.g. {customlabel|firstname} for the birthday of a child entered on the parent’s contact with the child’s name as label.":
    "{customlabel} ist nur das selbst vergebene iPhone-Etikett und sonst leer – z. B. {customlabel|firstname} für den Geburtstag eines Kindes, der beim Kontakt eines Elternteils mit dem Namen des Kindes als Etikett eingetragen ist.",
@@ -31,8 +35,8 @@ de = {
  "Age / years": "Alter / Jahre",
  "Anniversaries": "Jahrestage",
  "Birthdays": "Geburtstage",
- "Birthdays & anniversaries": "Geburtstage & Jahrestage",
- "Choose which address books and kinds of dates go into the calendar “Birthdays & anniversaries”. The built-in birthday calendar is turned off for you while this is active.":
+ "Birthdays & Anniversaries": "Geburtstage & Jahrestage",
+ "Choose which address books and kinds of dates go into the calendar “Birthdays & Anniversaries”. The built-in birthday calendar is turned off for you while this is active.":
    "Hier wird festgelegt, welche Adressbücher und Datumsarten in den Kalender „Geburtstage & Jahrestage“ kommen. Der eingebaute Geburtstagskalender ist währenddessen abgeschaltet.",
  "Create events for": "Termine anlegen für",
  "Dates of death": "Todestage",
@@ -96,6 +100,8 @@ plural = "nplurals=2; plural=(n != 1);"
 # de = „du“, de_DE = „Sie“ (Nextcloud-Konvention) – nur wo es einen Unterschied macht
 formal = dict(de)
 formal["{customlabel} is only the label you set yourself on the iPhone and empty otherwise, e.g. {customlabel|firstname} for the birthday of a child entered on the parent’s contact with the child’s name as label."] = "{customlabel} ist nur das selbst vergebene iPhone-Etikett und sonst leer – z. B. {customlabel|firstname} für den Geburtstag eines Kindes, der beim Kontakt eines Elternteils mit dem Namen des Kindes als Etikett eingetragen ist."
+formal["Disabled · The calendar was kept because it contains events you added yourself. You can delete it in the Calendar app."] = "Ausgeschaltet · Der Kalender wurde behalten, weil er selbst eingetragene Termine enthält. Sie können ihn in der Kalender-App löschen."
+formal["While the app is enabled, the calendar is restored if it is deleted in the Calendar app. To remove it, turn the app off here."] = "Solange die App eingeschaltet ist, wird der Kalender wiederhergestellt, wenn er in der Kalender-App gelöscht wird. Zum Entfernen schalten Sie die App hier aus."
 formal["“Label” is the name of the kind of date in your language, or the label set on the iPhone."] = "„Bezeichnung“ ist der Name der Datumsart in Ihrer Sprache oder die am iPhone vergebene Bezeichnung."
 for lang, de in [("de", de), ("de_DE", formal)]:
     json.dump({"translations": de, "pluralForm": plural}, open(f"l10n/{lang}.json", "w"), ensure_ascii=False, indent=4)

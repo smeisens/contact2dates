@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.6.0
+- Clean-up before the first public release: settings and calendars of the
+  earlier test versions (app ids `contactdates`, `contact2dates`) are no longer
+  taken over. Internal names are now consistently `contact_to_dates`
+  (PHP namespace `OCA\ContactToDates`, calendar address `contact_to_dates`).
+- If the calendar is deleted in the Calendar app while the app is enabled, it is
+  now restored from the trash bin. Previously the app kept writing into the
+  calendar in the trash bin, so new events were invisible.
+- If you delete a single generated event in the Calendar app, it is recreated at
+  the next sync. Previously this failed at every sync until the trash bin was
+  emptied, because the deleted event still occupied its address.
+- Turning the app off moves an empty calendar to the trash bin instead of deleting
+  it permanently (it may still contain deleted events of your own); turning the app
+  on again restores it.
+- Disabling or removing the app now cleans up for every user who used it: the
+  generated events are removed, an empty calendar goes to the trash bin and the
+  built-in birthday calendar is turned back on. Previously it stayed off for good.
+  Enabling the app again schedules a sync for these users.
+- Names: the menu entry in the personal settings is now “Contact2Dates”; the
+  page title stays “Birthdays & Anniversaries” (German: “Geburtstage & Jahrestage”),
+  now spelled the same everywhere in English.
+- Upgrading from a test version: disable and remove the old app, delete its
+  calendar in the Calendar app, install this version and set it up again.
+
+## 0.5.2
+- Turning the app off no longer deletes events you added to the calendar yourself:
+  only the app's own events are removed, and the calendar is only deleted if it is
+  empty afterwards. Otherwise the settings page says that it was kept.
+- Stricter check which calendar objects belong to the app
+- Settings page: a correction of an invalid title template is now saved reliably;
+  outdated previews no longer overwrite newer ones
+- Build: works in any folder name, packs only the app files, refuses key files,
+  builds the frontend with `npm ci` only (stops without `package-lock.json`)
+- Titles: values such as a contact named “{nickname}” or a label “[x]” now appear
+  literally and are no longer interpreted as placeholders
+- Title templates may not contain control characters
+- Stored settings are checked when read (e.g. values taken over from older versions)
+- Nightly sync and `occ contact_to_dates:sync --all`: an error for one user no longer
+  stops the sync of the other users
+- Repository moved to https://github.com/smeisens/contact_to_dates
+
 ## 0.5.1
 - App id `contact_to_dates`: app ids in the Nextcloud App Store may only contain
   lowercase letters and underscores, so `contact2dates` was not allowed. The

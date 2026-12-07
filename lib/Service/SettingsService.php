@@ -7,24 +7,20 @@ declare(strict_types=1);
 //   types[BDAY|ANNIVERSARY|DEATHDATE|X-ABDATE] = {enabled, mode, template}
 //   mode: 'recurring' (ein wiederkehrender Termin) | 'yearly' (Einzeltermine je Jahr, mit Alter)
 //   yearsAhead: wie viele Jahre Einzeltermine im Voraus (1–5)
-// Alte Einstellungen (0.1/0.2: 'fields') werden beim Lesen übernommen.
-//
 // 0.4.0: labels[<etikett>] = {type, asTitle} – Zuordnung von iPhone-Etiketten
 // zu Datumsarten (siehe LabelMap).
 // 0.4.1: mergeExactDates – "Eigenes Datum" vom iPhone mit exakt gleichem
 // Nextcloud-Datum zusammenführen (Standard: an).
 
-namespace OCA\ContactDates\Service;
+namespace OCA\ContactToDates\Service;
 
-use OCA\ContactDates\AppInfo\Application;
-use OCA\ContactDates\BackgroundJob\SyncUserJob;
+use OCA\ContactToDates\AppInfo\Application;
+use OCA\ContactToDates\BackgroundJob\SyncUserJob;
 use OCP\BackgroundJob\IJobList;
 use OCP\Config\IUserConfig;
 use OCP\IConfig;
 
 class SettingsService {
-	/** Frühere App-IDs, neueste zuerst (0.5.0: contact2dates, bis 0.4.x: contactdates) */
-	public const LEGACY_APP_IDS = ['contact2dates', 'contactdates'];
 	public const MODES = ['recurring', 'yearly'];
 	public const ALLOWED_REMINDERS = [null, 'PT9H', '-PT15H', '-P6DT15H'];
 	private const MAX_ADDRESSBOOKS = 500;
@@ -39,6 +35,7 @@ class SettingsService {
 		'writeFailures' => 0,
 		'events' => 0,
 		'lastError' => null,
+		'calendarKept' => false,       // 0.5.2: beim Ausschalten blieb der Kalender wegen eigener Einträge
 	];
 
 	public function __construct(
@@ -89,18 +86,9 @@ class SettingsService {
 
 	public function get(string $uid): array {
 		$s = $this->defaults($this->language($uid));
-		$stored = json_decode($this->rawSettings($uid), true);
+		$stored = json_decode($this->userConfig->getValueString($uid, Application::APP_ID, 'settings', ''), true);
 		if (!is_array($stored)) {
 			return $s;
-		}
-		// Übernahme aus 0.1/0.2
-		if (isset($stored['fields']) && !isset($stored['types']) && is_array($stored['fields'])) {
-			foreach ($stored['fields'] as $t => $on) {
-				if (isset($s['types'][$t])) {
-					$s['types'][$t]['enabled'] = (bool)$on;
-				}
-			}
-			unset($stored['fields']);
 		}
 		foreach (['enabled', 'addressbooks', 'yearsAhead', 'reminder', 'labels', 'mergeExactDates'] as $k) {
 			if (array_key_exists($k, $stored)) {
@@ -112,35 +100,42 @@ class SettingsService {
 				$s['types'][$t] = array_replace($s['types'][$t], array_intersect_key($cfg, $s['types'][$t]));
 			}
 		}
-		$s['addressbooks'] = array_values(array_map('intval', (array)$s['addressbooks']));
-		$s['labels'] = is_array($s['labels']) ? $s['labels'] : [];
-		return $s;
+		return $this->sanitize($s, $this->defaults($this->language($uid)));
 	}
 
 	/**
-	 * Gespeicherte Einstellungen. 0.5.0: Gibt es unter der neuen App-ID noch nichts,
-	 * werden Einstellungen und der gemerkte Zustand des eingebauten Kalenders
-	 * EINMALIG von einer früheren App-ID übernommen (LEGACY_APP_IDS). Der Kalender selbst hat
-	 * dieselbe interne Adresse und wird so ohne Neuanlage weiterverwendet.
+	 * Gespeicherte Werte beim Lesen prüfen. Beim Speichern wird zwar alles geprüft
+	 * (validate); diese zweite Prüfung schützt zusätzlich vor beschädigten oder von
+	 * Hand geänderten Werten in der Datenbank. Ungültiges wird still durch den
+	 * Standard ersetzt, damit nie ungeprüfte Werte in Termine gelangen.
 	 */
-	private function rawSettings(string $uid): string {
-		$raw = $this->userConfig->getValueString($uid, Application::APP_ID, 'settings', '');
-		if ($raw !== '') {
-			return $raw;
-		}
-		foreach (self::LEGACY_APP_IDS as $old) {
-			$legacy = $this->userConfig->getValueString($uid, $old, 'settings', '');
-			if ($legacy === '') {
-				continue;
+	private function sanitize(array $s, array $d): array {
+		$s['enabled'] = $s['enabled'] === true;
+		$ids = [];
+		foreach (is_array($s['addressbooks']) ? $s['addressbooks'] : [] as $id) {
+			if ((is_int($id) || (is_string($id) && preg_match('/^[0-9]+\z/', $id))) && (int)$id > 0) {
+				$ids[] = (int)$id;
 			}
-			$this->userConfig->setValueString($uid, Application::APP_ID, 'settings', $legacy);
-			$prev = (string)$this->config->getUserValue($uid, $old, 'builtin_prev', '');
-			if ($prev !== '' && (string)$this->config->getUserValue($uid, Application::APP_ID, 'builtin_prev', '') === '') {
-				$this->config->setUserValue($uid, Application::APP_ID, 'builtin_prev', $prev);
-			}
-			return $legacy;
 		}
-		return '';
+		$s['addressbooks'] = array_values(array_unique($ids));
+		$s['yearsAhead'] = is_int($s['yearsAhead']) && $s['yearsAhead'] >= 1 && $s['yearsAhead'] <= 5 ? $s['yearsAhead'] : $d['yearsAhead'];
+		$s['reminder'] = in_array($s['reminder'], self::ALLOWED_REMINDERS, true) ? $s['reminder'] : null;
+		$s['mergeExactDates'] = is_bool($s['mergeExactDates']) ? $s['mergeExactDates'] : $d['mergeExactDates'];
+		try {
+			$s['labels'] = LabelMap::validate($s['labels']);
+		} catch (\InvalidArgumentException) {
+			$s['labels'] = [];
+		}
+		foreach (Defaults::TYPES as $t) {
+			$cfg = $s['types'][$t];
+			$s['types'][$t] = [
+				'enabled' => is_bool($cfg['enabled']) ? $cfg['enabled'] : $d['types'][$t]['enabled'],
+				'mode' => in_array($cfg['mode'], self::MODES, true) ? $cfg['mode'] : 'recurring',
+				'template' => is_string($cfg['template']) && TitleRenderer::validate($cfg['template']) === null
+					? $cfg['template'] : $d['types'][$t]['template'],
+			];
+		}
+		return $s;
 	}
 
 	/**

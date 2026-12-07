@@ -28,28 +28,35 @@ Replaces the built-in birthday calendar only for users who enable it.]]></descri
 - Aktualisiert sofort bei Kontaktänderungen; selbst eingetragene Termine bleiben erhalten
 
 Ersetzt den eingebauten Geburtstagskalender nur für Nutzer, die die App aktivieren.]]></description>
-	<version>0.5.1</version>
+	<version>0.6.0</version>
 	<licence>agpl</licence>
 	<author>Sigi</author>
-	<namespace>ContactDates</namespace>
+	<namespace>ContactToDates</namespace>
 	<category>organization</category>
-	<!-- TODO vor Store-Veröffentlichung: echte URLs eintragen -->
-	<website>https://github.com/smeisens/contact2dates</website>
-	<bugs>https://github.com/smeisens/contact2dates/issues</bugs>
-	<repository type="git">https://github.com/smeisens/contact2dates.git</repository>
-	<!-- <screenshot>https://raw.githubusercontent.com/smeisens/contact2dates/main/screenshots/settings.png</screenshot> -->
+	<website>https://github.com/smeisens/contact_to_dates</website>
+	<bugs>https://github.com/smeisens/contact_to_dates/issues</bugs>
+	<repository type="git">https://github.com/smeisens/contact_to_dates.git</repository>
+	<!-- <screenshot>https://raw.githubusercontent.com/smeisens/contact_to_dates/main/screenshots/settings.png</screenshot> -->
 	<dependencies>
 		<!-- nach jedem Major-Update testen (tests/server/eventbuilder-check.php) und anheben -->
 		<nextcloud min-version="35" max-version="35"/>
 	</dependencies>
 	<background-jobs>
-		<job>OCA\ContactDates\BackgroundJob\NightlySyncJob</job>
+		<job>OCA\ContactToDates\BackgroundJob\NightlySyncJob</job>
 	</background-jobs>
+	<repair-steps>
+		<install>
+			<step>OCA\ContactToDates\Migration\QueueSyncAll</step>
+		</install>
+		<uninstall>
+			<step>OCA\ContactToDates\Migration\DeactivateAll</step>
+		</uninstall>
+	</repair-steps>
 	<commands>
-		<command>OCA\ContactDates\Command\Sync</command>
+		<command>OCA\ContactToDates\Command\Sync</command>
 	</commands>
 	<settings>
-		<personal>OCA\ContactDates\Settings\Personal</personal>
-		<personal-section>OCA\ContactDates\Settings\PersonalSection</personal-section>
+		<personal>OCA\ContactToDates\Settings\Personal</personal>
+		<personal-section>OCA\ContactToDates\Settings\PersonalSection</personal-section>
 	</settings>
 </info>

@@ -9,7 +9,7 @@ declare(strict_types=1);
 // Schlüssel = vereinheitlichtes Etikett (siehe key()), damit "✝ Hannes", "✝️ Hannes"
 // (mit unsichtbarem Variantenzeichen) und "✝  hannes " als dasselbe gelten.
 
-namespace OCA\ContactDates\Service;
+namespace OCA\ContactToDates\Service;
 
 final class LabelMap {
 	public const IGNORE = 'ignore';

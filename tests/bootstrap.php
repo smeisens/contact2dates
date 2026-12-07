@@ -43,6 +43,16 @@ namespace OCP {
 	}
 }
 
+namespace OCP\Migration {
+	interface IOutput {
+		public function info($message);
+		public function warning($message);
+	}
+	interface IRepairStep {
+		public function getName();
+		public function run(IOutput $output);
+	}
+}
 namespace OCP\Config {
 	interface IUserConfig {
 		public function getValueString(string $userId, string $app, string $key, string $default = '', bool $lazy = false): string;
@@ -67,11 +77,11 @@ namespace OCP\Lock {
 	}
 }
 
-namespace OCA\ContactDates\AppInfo {
+namespace OCA\ContactToDates\AppInfo {
 	// echte Application erbt von OCP\AppFramework\App – für Tests reichen die Konstanten
 	class Application {
 		public const APP_ID = 'contact_to_dates';
-		public const CALENDAR_URI = 'contact-dates';
+		public const CALENDAR_URI = 'contact_to_dates';
 	}
 }
 
@@ -113,7 +123,21 @@ namespace OCA\DAV\CalDAV {
 			return $id;
 		}
 		public function deleteCalendar($calendarId, bool $forceDeletePermanently = false) {
+			if (!$forceDeletePermanently && isset($this->calendars[$calendarId])) {
+				// wie Nextcloud: in den Papierkorb, Adresse bleibt belegt
+				$this->calendars[$calendarId]['{http://nextcloud.com/ns}deleted-at'] = time();
+				return;
+			}
 			unset($this->calendars[$calendarId], $this->objects[$calendarId]);
+		}
+		public function restoreCalendar(int $id): void {
+			$this->calendars[$id]['{http://nextcloud.com/ns}deleted-at'] = null;
+		}
+		/** wie Nextcloud: Objekte im Papierkorb – unsichtbar für getCalendarObjects, Adresse belegt */
+		public array $trash = [];
+		public function getCalendarObject($calendarId, $objectUri, int $calendarType = self::CALENDAR_TYPE_CALENDAR) {
+			$ics = $this->objects[$calendarId][$objectUri] ?? $this->trash[$calendarId][$objectUri] ?? null;
+			return $ics === null ? null : ['uri' => $objectUri, 'calendardata' => $ics];
 		}
 		public function getCalendarObjects($calendarId, $calendarType = self::CALENDAR_TYPE_CALENDAR): array {
 			$out = [];
@@ -123,9 +147,12 @@ namespace OCA\DAV\CalDAV {
 			return $out;
 		}
 		public function createCalendarObject($calendarId, $objectUri, $calendarData, $calendarType = self::CALENDAR_TYPE_CALENDAR) {
-			$uid = \OCA\ContactDates\Service\SyncPlan::extractUid($calendarData);
+			if (isset($this->trash[$calendarId][$objectUri])) {
+				throw new \RuntimeException('Forbidden: URI belongs to a trashed object');
+			}
+			$uid = \OCA\ContactToDates\Service\SyncPlan::extractUid($calendarData);
 			foreach ($this->objects[$calendarId] as $u => $ics) {
-				if ($u === $objectUri || \OCA\ContactDates\Service\SyncPlan::extractUid($ics) === $uid) {
+				if ($u === $objectUri || \OCA\ContactToDates\Service\SyncPlan::extractUid($ics) === $uid) {
 					throw new \RuntimeException('UidConflict');   // wie OCA\DAV\Exception\UidConflict
 				}
 			}
@@ -140,12 +167,17 @@ namespace OCA\DAV\CalDAV {
 			if ($this->failDelete) {
 				throw new \RuntimeException('DB timeout');
 			}
+			if (!$forceDeletePermanently && isset($this->objects[$calendarId][$objectUri])) {
+				$this->trash[$calendarId][$objectUri] = $this->objects[$calendarId][$objectUri];
+			} else {
+				unset($this->trash[$calendarId][$objectUri]);
+			}
 			unset($this->objects[$calendarId][$objectUri]);
 			$this->writes++;
 		}
 		/** Hilfsfunktion für Tests */
 		public function objectsOf(string $uid): array {
-			$c = $this->getCalendarByUri('principals/users/' . $uid, 'contact-dates');
+			$c = $this->getCalendarByUri('principals/users/' . $uid, 'contact_to_dates');
 			return $c === null ? [] : $this->objects[$c['id']];
 		}
 	}
@@ -268,14 +300,14 @@ namespace Test {
 
 // Ersatz für EventBuilder (echter braucht sabre/vobject + BirthdayService).
 // Testkarten: "UID:x;BDAY:1980-01-01;NAME:Max" – enthält sie FAIL, wirft build().
-namespace OCA\ContactDates\Service {
+namespace OCA\ContactToDates\Service {
 	class EventBuilder {
 		public function build(string $cardData, array $settings, string $prefix): array {
 			if (str_contains($cardData, 'FAIL')) {
 				throw new \RuntimeException('broken vCard: ' . $cardData);   // Meldung MIT Kontaktdaten
 			}
 			parse_str(str_replace(';', '&', str_replace(':', '=', $cardData)), $f);
-			$uid = $f['UID'] ?? ('contactdates-' . $prefix);
+			$uid = $f['UID'] ?? ('contact_to_dates-' . $prefix);
 			$out = [];
 			if (!empty($settings['types']['BDAY']['enabled']) && isset($f['BDAY'])) {
 				$out[$prefix . '.ics'] = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:$uid\r\nDTSTART:{$f['BDAY']}\r\nSUMMARY:{$f['NAME']}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
@@ -296,4 +328,6 @@ namespace {
 	require __DIR__ . '/../lib/Service/DateMerge.php';
 	require __DIR__ . '/../lib/Service/SettingsService.php';
 	require __DIR__ . '/../lib/Service/SyncService.php';
+	require __DIR__ . '/../lib/Migration/DeactivateAll.php';
+	require __DIR__ . '/../lib/Migration/QueueSyncAll.php';
 }

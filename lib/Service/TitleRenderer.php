@@ -14,7 +14,7 @@ declare(strict_types=1);
 //   customlabel (0.4.2) = eigenes iPhone-Etikett, leer bei Nextcloud-Feldern und
 //   bei Apple-Standardetiketten ("Andere", "Jahrestag")
 
-namespace OCA\ContactDates\Service;
+namespace OCA\ContactToDates\Service;
 
 final class TitleRenderer {
 	public const TOKENS = ['name', 'firstname', 'lastname', 'nickname', 'year', 'age', 'ordinal', 'label', 'customlabel'];
@@ -22,17 +22,19 @@ final class TitleRenderer {
 
 	/** @param array<string,string> $values */
 	public static function render(string $template, array $values): string {
-		// 1. optionale Gruppen
-		$out = preg_replace_callback('/\[([^\[\]]*)\]/u', function (array $m) use ($values): string {
+		// 0.5.2: EIN Durchgang über die Vorlage (Gruppe ODER Token). Eingesetzte
+		// Werte werden nie erneut ausgewertet: Ein Kontakt namens "{nickname}" oder
+		// ein Etikett "[x]" erscheint wörtlich im Titel.
+		$out = preg_replace_callback('/\[([^\[\]]*)\]|\{([a-z|]+)\}/u', function (array $m) use ($values): string {
 			$empty = false;
-			$inner = self::replaceTokens($m[1], $values, $empty);
+			if (($m[2] ?? '') !== '') {
+				return self::replaceTokens($m[0], $values, $empty);    // Token außerhalb einer Gruppe
+			}
+			$inner = self::replaceTokens($m[1], $values, $empty);     // optionale Gruppe
 			return $empty ? '' : $inner;
 		}, $template);
-		// 2. restliche Tokens
-		$ignored = false;
-		$out = self::replaceTokens((string)$out, $values, $ignored);
-		// 3. Leerzeichen aufräumen (z. B. fehlender Nachname)
-		return trim((string)preg_replace('/\s{2,}/u', ' ', $out));
+		// Leerzeichen aufräumen (z. B. fehlender Nachname)
+		return trim((string)preg_replace('/\s{2,}/u', ' ', (string)$out));
 	}
 
 	/** Prüft eine Vorlage; gibt null zurück oder eine Fehlerbeschreibung. */
@@ -42,7 +44,7 @@ final class TitleRenderer {
 		if ($template === '' || $chars === false || $chars > self::MAX_LENGTH) {
 			return 'template must be 1-' . self::MAX_LENGTH . ' characters';
 		}
-		if (preg_match('/[\r\n\x00-\x08]/', $template)) {
+		if (preg_match('/[\x00-\x08\x0A-\x1F\x7F]/', $template)) {   // 0.5.2: alle Steuerzeichen außer Tab
 			return 'template must be a single line';
 		}
 		$depth = 0;

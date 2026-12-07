@@ -8,13 +8,13 @@ declare(strict_types=1);
 //   POST /apps/contact_to_dates/preview     (0.3.0) Titelvorschau + Prüfung einer Vorlage
 //   GET  /apps/contact_to_dates/labels      (0.4.0) Übersicht der iPhone-Etiketten
 
-namespace OCA\ContactDates\Controller;
+namespace OCA\ContactToDates\Controller;
 
-use OCA\ContactDates\AppInfo\Application;
-use OCA\ContactDates\Service\Defaults;
-use OCA\ContactDates\Service\LabelMap;
-use OCA\ContactDates\Service\SettingsService;
-use OCA\ContactDates\Service\TitleRenderer;
+use OCA\ContactToDates\AppInfo\Application;
+use OCA\ContactToDates\Service\Defaults;
+use OCA\ContactToDates\Service\LabelMap;
+use OCA\ContactToDates\Service\SettingsService;
+use OCA\ContactToDates\Service\TitleRenderer;
 use OCA\DAV\CardDAV\CardDavBackend;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;

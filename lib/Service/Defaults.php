@@ -5,7 +5,7 @@ declare(strict_types=1);
 // Gespeichert werden Vorlagen erst, wenn der Nutzer speichert; bis dahin folgen
 // sie seiner Sprache.
 
-namespace OCA\ContactDates\Service;
+namespace OCA\ContactToDates\Service;
 
 final class Defaults {
 	public const TYPES = ['BDAY', 'ANNIVERSARY', 'DEATHDATE', 'X-ABDATE'];

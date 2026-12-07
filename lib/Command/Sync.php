@@ -6,10 +6,11 @@ declare(strict_types=1);
 //   occ contact_to_dates:sync --all      alle aktiven Nutzer
 //   occ contact_to_dates:sync <uid> --status   nur Status anzeigen
 
-namespace OCA\ContactDates\Command;
+namespace OCA\ContactToDates\Command;
 
-use OCA\ContactDates\Service\SettingsService;
-use OCA\ContactDates\Service\SyncService;
+use OCA\ContactToDates\Service\SafeLog;
+use OCA\ContactToDates\Service\SettingsService;
+use OCA\ContactToDates\Service\SyncService;
 use OCP\IUser;
 use OCP\IUserManager;
 use Symfony\Component\Console\Command\Command;
@@ -56,9 +57,17 @@ class Sync extends Command {
 
 		$rc = 0;
 		foreach ($uids as $uid) {
-			$status = $input->getOption('status')
-				? $this->settings->getStatus($uid)
-				: $this->sync->syncUser($uid);
+			try {
+				$status = $input->getOption('status')
+					? $this->settings->getStatus($uid)
+					: $this->sync->syncUser($uid);
+			} catch (\Throwable $e) {
+				// 0.5.2: bei --all mit den übrigen Nutzern weitermachen
+				// ohne Fehlertext: der kann vCard-Inhalte enthalten (wie SafeLog)
+				$output->writeln('<error>' . $uid . ': ' . SafeLog::describe($e, 'sync') . ' – Details: ' . basename($e->getFile()) . ':' . $e->getLine() . '</error>');
+				$rc = 1;
+				continue;
+			}
 			if ($status === null) {
 				$output->writeln($uid . ': gesperrt (läuft gerade) – Abgleich eingeplant');
 				continue;

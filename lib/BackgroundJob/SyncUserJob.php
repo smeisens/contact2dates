@@ -4,9 +4,9 @@ declare(strict_types=1);
 // NEU – einmaliger Voll-Abgleich nach Einstellungsänderung.
 // Basisklasse QueuedJob ist VORHANDEN; läuft über cron.php.
 
-namespace OCA\ContactDates\BackgroundJob;
+namespace OCA\ContactToDates\BackgroundJob;
 
-use OCA\ContactDates\Service\SyncService;
+use OCA\ContactToDates\Service\SyncService;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\QueuedJob;
 use Psr\Log\LoggerInterface;

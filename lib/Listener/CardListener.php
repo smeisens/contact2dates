@@ -12,10 +12,10 @@ declare(strict_types=1);
 // nicht am Quelltext bestätigt → nur per method_exists() genutzt. Fehlen sie,
 // werden alle aktiven Nutzer neu abgeglichen (langsamer, aber korrekt).
 
-namespace OCA\ContactDates\Listener;
+namespace OCA\ContactToDates\Listener;
 
-use OCA\ContactDates\Service\SafeLog;
-use OCA\ContactDates\Service\SyncService;
+use OCA\ContactToDates\Service\SafeLog;
+use OCA\ContactToDates\Service\SyncService;
 use OCA\DAV\Events\AddressBookDeletedEvent;
 use OCA\DAV\Events\AddressBookShareUpdatedEvent;
 use OCA\DAV\Events\CardCreatedEvent;

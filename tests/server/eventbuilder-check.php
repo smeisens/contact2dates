@@ -14,8 +14,8 @@ declare(strict_types=1);
 $nc = $argv[1] ?? '/var/www/nextcloud';
 require $nc . '/lib/base.php';
 
-use OCA\ContactDates\Service\Defaults;
-use OCA\ContactDates\Service\EventBuilder;
+use OCA\ContactToDates\Service\Defaults;
+use OCA\ContactToDates\Service\EventBuilder;
 
 // Testkontakte, je Karte eine UID ergänzt wie beim CardDAV-Upload
 $raw = file_get_contents(__DIR__ . '/../fixtures/iphone-testkontakte.vcf');
@@ -40,7 +40,7 @@ function settings(string $lang, string $mode, array $templates = [], array $labe
 		$types[$t] = ['enabled' => true, 'mode' => $mode, 'template' => $templates[$t] ?? Defaults::templates($lang)[$t]];
 	}
 	return ['types' => $types, 'reminder' => null, 'yearsAhead' => 2, '_lang' => $lang,
-		'labels' => \OCA\ContactDates\Service\LabelMap::validate($labels)];
+		'labels' => \OCA\ContactToDates\Service\LabelMap::validate($labels)];
 }
 
 /*
@@ -139,7 +139,7 @@ foreach ($scenarios as $scenario) {
 		} elseif (is_string($rrule) && !str_contains((string)$line($ics, 'RRULE'), $rrule)) {
 			$p[] = 'RRULE ' . $line($ics, 'RRULE');
 		}
-		if (str_starts_with($obj, 'leer') && !str_contains((string)$line($ics, 'UID'), 'contactdates-leer')) {
+		if (str_starts_with($obj, 'leer') && !str_contains((string)$line($ics, 'UID'), 'contact_to_dates-leer')) {
 			$p[] = 'Ersatz-UID fehlt: ' . $line($ics, 'UID');
 		}
 		echo ($p ? '✗' : '✓') . " $obj  $summary" . ($p ? '  → ' . implode('; ', $p) : '') . "\n";

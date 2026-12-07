@@ -1,13 +1,14 @@
 # Veröffentlichung im Nextcloud App Store
 
 Kurzfassung der offiziellen Anleitung
-(https://nextcloudappstore.readthedocs.io/en/latest/developer.html).
+(https://nextcloudappstore.readthedocs.io/en/latest/developer.html)
+und https://docs.nextcloud.com/server/stable/developer_manual/app_publishing_maintenance/code_signing.html.
 
 ## Einmalig
 
 1. **Öffentliches Repository** auf GitHub (oder GitLab) anlegen, Lizenz AGPL-3.0.
-   In `appinfo/info.xml` die `OWNER`-Platzhalter bei `website`, `bugs` und
-   `repository` ersetzen und einen Screenshot ergänzen.
+   (erledigt: https://github.com/smeisens/contact_to_dates, Adressen in `info.xml`
+   eingetragen). Screenshots ergänzen, siehe `info.xml`.
 2. **Konto** auf https://apps.nextcloud.com anlegen und im Profil unter
    „API-Token“ einen Token erzeugen (für automatische Uploads).
 3. **Schlüssel und Zertifikatsanfrage** erzeugen. Den Schlüssel NIE ins
@@ -34,21 +35,44 @@ Kurzfassung der offiziellen Anleitung
 1. Version in `appinfo/info.xml` und `package.json` erhöhen, `CHANGELOG.md`
    ergänzen. Bei neuer Nextcloud-Hauptversion `max-version` anheben, vorher
    `tests/server/eventbuilder-check.php` auf der neuen Version laufen lassen.
-2. `sh build-release.sh` (Tests → Build → `contact_to_dates-<version>.tar.gz`).
-3. Archiv **signieren** (Code-Signing ist im Store Pflicht):
+2. Code committen und pushen.
+3. `sh build-release.sh` → `../contact_to_dates-<version>.tar.gz`
+   (Tests → `npm ci` → Build → nur die App-Dateien, Schlüsseldateien werden abgelehnt).
+4. Am eigenen Server installieren und testen (siehe `TESTPLAN.md`).
+   Für ein Update die App **nicht deaktivieren** (das löst das Aufräumen bei allen
+   Nutzern aus), sondern nur den Ordner ersetzen und `occ upgrade` ausführen:
    ```
-   sudo -u www-data php occ integrity:sign-app \
-     --privateKey=$HOME/.nextcloud/certificates/contact_to_dates.key \
-     --certificate=$HOME/.nextcloud/certificates/contact_to_dates.crt \
-     --path=/pfad/zu/entpackt/contact_to_dates
+   cd /var/www/nextcloud
+   mv custom_apps/contact_to_dates /root/contact_to_dates-backup
+   tar -xzf contact_to_dates-<version>.tar.gz -C custom_apps
+   chown -R www-data:www-data custom_apps/contact_to_dates
+   sudo -u www-data php occ upgrade
    ```
-   Das erzeugt `appinfo/signature.json`. Danach das Archiv neu packen.
-4. Archiv als GitHub-Release hochladen und die Signatur des Archivs erzeugen:
+5. **Code-Signatur (empfohlen, für „Featured“-Apps Pflicht).** Sie legt
+   `appinfo/signature.json` ins Paket; Nextcloud prüft damit, dass niemand die
+   Dateien verändert hat. Wer einmal signiert, sollte jedes weitere Release
+   ebenfalls signieren. Am Server (dort gibt es `occ`):
+   ```
+   V=0.5.2
+   mkdir -p /tmp/c2d && tar -xzf contact_to_dates-$V.tar.gz -C /tmp/c2d
+   chown -R www-data /tmp/c2d
+   sudo -u www-data php /var/www/nextcloud/occ integrity:sign-app \
+     --privateKey=/pfad/zu/contact_to_dates.key \
+     --certificate=/pfad/zu/contact_to_dates.crt \
+     --path=/tmp/c2d/contact_to_dates
+   tar -C /tmp/c2d -czf contact_to_dates-$V.tar.gz contact_to_dates
+   rm -rf /tmp/c2d
+   ```
+   Den Schlüssel dafür nur kurz auf den Server kopieren und danach löschen
+   (oder `occ` auf einer lokalen Test-Nextcloud verwenden).
+6. Auf GitHub: **Releases → Draft a new release**, Tag `v<version>`, Text aus
+   `CHANGELOG.md`, das `.tar.gz` anhängen, veröffentlichen.
+7. Signatur des Archivs erzeugen (über die Datei, die auf GitHub liegt):
    ```
    openssl dgst -sha512 -sign ~/.nextcloud/certificates/contact_to_dates.key contact_to_dates-<version>.tar.gz | openssl base64
    ```
-5. Release unter https://apps.nextcloud.com/developer/apps/releases/new mit
-   Download-URL und Signatur eintragen (oder per API mit dem Token).
+8. Unter https://apps.nextcloud.com/developer/apps/releases/new die
+   Download-Adresse des Release-Anhangs und die Signatur eintragen.
 
 ## Verpflichtung
 

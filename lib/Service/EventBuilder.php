@@ -12,8 +12,9 @@ declare(strict_types=1);
 //   - Modus "yearly": Einzeltermine je Jahr mit Alter im Titel (0.3.0)
 //   - iPhone-Etiketten einer Datumsart zuordnen, gleiche Tage zusammenführen (0.4.0)
 
-namespace OCA\ContactDates\Service;
+namespace OCA\ContactToDates\Service;
 
+use OCA\ContactToDates\AppInfo\Application;
 use OCA\DAV\CalDAV\BirthdayService;   // VORHANDEN (intern, nicht OCP!)
 use Sabre\VObject\Component\VCalendar;
 use Sabre\VObject\Component\VCard;
@@ -140,7 +141,7 @@ class EventBuilder {
 			if ($date !== null && $date['year'] === null && $group['year'] !== null) {
 				$date['year'] = $group['year'];
 			}
-			$this->emit($out, $cal, $prefix . $base['postfix'], $types[$base['type']], $date,
+			$this->emit($out, $cal, $prefix . $base['postfix'], $types[$group['type']], $date,
 				$names + ['label' => $labelFrom['label'], 'customlabel' => $labelFrom['custom']], $lang, $settings,
 				$labelFrom['asTitle'] ? $labelFrom['label'] : null);
 		}
@@ -242,7 +243,7 @@ class EventBuilder {
 			return $cardData;
 		}
 		$vcard = Reader::read($cardData);
-		$vcard->UID = 'contactdates-' . $prefix;   // bewusst alte Kennung: stabile UIDs seit 0.2
+		$vcard->UID = Application::APP_ID . '-' . $prefix;
 		return $vcard->serialize();
 	}
 

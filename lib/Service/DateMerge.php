@@ -24,13 +24,15 @@ declare(strict_types=1);
 // Ein fehlendes Jahr passt hier bewusst NICHT. Das allgemeine Etikett ("Andere")
 // wird nicht für {label} verwendet.
 
-namespace OCA\ContactDates\Service;
+namespace OCA\ContactToDates\Service;
 
 final class DateMerge {
 	/**
 	 * @param list<array{type:string, date:?array, native:bool}> $entries
 	 *        date = DateParts::parse(); weitere Schlüssel werden durchgereicht
-	 * @return list<array{base:array, members:list<array>, year:?int, label:?array}>
+	 * @return list<array{type:string, base:array, members:list<array>, year:?int, label:?array}>
+	 *         type    = Datumsart der Gruppe (0.5.2; gilt auch, wenn ein aufgenommenes
+	 *                   "Andere"-Datum als Ersatz einspringt)
 	 *         base    = Eintrag, aus dem der Termin gebaut wird
 	 *         members = alle Einträge, beste zuerst (Ersatz, falls die Basis nicht baubar ist)
 	 *         year  = Jahr aus der ganzen Gruppe (falls die Basis keins hat)
@@ -69,7 +71,7 @@ final class DateMerge {
 					break;
 				}
 			}
-			$out[] = ['base' => $base, 'members' => $sorted, 'year' => $g['date']['year'] ?? null, 'label' => $label];
+			$out[] = ['type' => $g['type'], 'base' => $base, 'members' => $sorted, 'year' => $g['date']['year'] ?? null, 'label' => $label];
 		}
 		return $out;
 	}

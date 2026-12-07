@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 // NEU (0.2.1) – reine Prüfung ohne sabre/vobject, damit testbar (tests/run.php).
 
-namespace OCA\ContactDates\Service;
+namespace OCA\ContactToDates\Service;
 
 final class VCardUid {
 	/**

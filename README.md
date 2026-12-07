@@ -28,12 +28,23 @@ from the address books they choose.
 ## Development
 
 ```
-php tests/run.php                                      # 42 logic tests, no Nextcloud needed
+php tests/run.php                                      # logic tests, no Nextcloud needed
 sudo -u www-data php tests/server/eventbuilder-check.php   # on a server with the app installed
-sh build-release.sh                                    # tests → npm build → tar.gz
+sh build-release.sh                                    # tests → npm ci → build → ../contact_to_dates-<version>.tar.gz
 ```
 
-Requires Nextcloud 35, Node.js ≥ 22 recommended for building.
+Requires Nextcloud 35. Building needs PHP (for the tests) and Node.js 20.19+ or 22.12+.
+The build uses `npm ci` only, i.e. exactly the versions pinned in `package-lock.json`,
+and stops if that file is missing. `npm install` is only for creating or updating the
+lock file after changing `package.json`; commit the updated lock file.
+
+## How this app was made
+
+<!-- Vorschlag – bitte in eigenen Worten anpassen oder ersetzen -->
+I developed this app with the help of an AI assistant (Claude by Anthropic), which
+wrote most of the code following my requirements. I tested each version on my own
+Nextcloud 35 server with real address books, and I am responsible for the app and
+its maintenance. Bug reports and pull requests are welcome.
 
 License: AGPL-3.0-or-later. Parts are adapted from Nextcloud's own
 `BirthdayService` (AGPL).

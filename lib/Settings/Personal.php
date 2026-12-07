@@ -3,9 +3,9 @@ declare(strict_types=1);
 
 // NEU – hängt die Vue-Seite in "Persönliche Einstellungen" ein (ISettings VORHANDEN).
 
-namespace OCA\ContactDates\Settings;
+namespace OCA\ContactToDates\Settings;
 
-use OCA\ContactDates\AppInfo\Application;
+use OCA\ContactToDates\AppInfo\Application;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\Settings\ISettings;
 use OCP\Util;

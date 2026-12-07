@@ -5,7 +5,7 @@ declare(strict_types=1);
 // Bewusst als eigene Klasse herausgelöst, damit der heikelste Teil (was wird
 // gelöscht?) ohne Nextcloud-Server getestet werden kann: tests/run.php
 
-namespace OCA\ContactDates\Service;
+namespace OCA\ContactToDates\Service;
 
 final class SyncPlan {
 	/**
@@ -18,11 +18,17 @@ final class SyncPlan {
 	}
 
 	/**
-	 * Von der App angelegte Objekte erkennt man am Namen: ab<ID>-<32 Hex>…
-	 * Alles andere (z. B. händisch eingetragene Termine) wird NIE angefasst (0.3.0).
+	 * Von der App angelegte Objekte erkennt man am Namen (0.3.0):
+	 *   ab<Adressbuch-ID>-<md5 der Karten-URI>[<Endung>].ics
+	 * Endung z. B. "-anniversary", "-death", "-abdate-<slug>", "-2", "-2028".
+	 * 0.5.2: Muster vollständig verankert (Anfang UND Ende), damit nur Namen
+	 * in genau diesem Format als App-eigen gelten. Alles andere (z. B. händisch
+	 * eingetragene Termine) wird NIE angefasst. Die Endung ist bewusst großzügig
+	 * ([A-Za-z0-9_-]), damit Termine aller bisherigen Versionen weiter erkannt
+	 * und aufgeräumt werden.
 	 */
 	public static function isOwned(string $uri): bool {
-		return (bool)preg_match('/^ab\d+-[0-9a-f]{32}/', $uri);
+		return (bool)preg_match('/^ab[1-9][0-9]*-[0-9a-f]{32}(?:-[A-Za-z0-9_-]*)?\.ics\z/', $uri);
 	}
 
 	/** Prefix aller Termine eines Adressbuchs. */
@@ -63,6 +69,11 @@ final class SyncPlan {
 			}
 		}
 		foreach ($wanted as $uri => $ics) {
+			if (!self::isOwned($uri)) {
+				// 0.5.2: nur Namen im App-Format anlegen (Absicherung; die Namen
+				// erzeugt ohnehin der EventBuilder)
+				continue;
+			}
 			if ($scope !== '' && !str_starts_with($uri, $scope)) {
 				continue;
 			}

@@ -6,16 +6,16 @@ declare(strict_types=1);
 
 require __DIR__ . '/bootstrap.php';
 
-use OCA\ContactDates\Service\SettingsService;
-use OCA\ContactDates\Service\SyncPlan;
-use OCA\ContactDates\Service\VCardUid;
-use OCA\ContactDates\Service\TitleRenderer;
-use OCA\ContactDates\Service\DateParts;
-use OCA\ContactDates\Service\Defaults;
-use OCA\ContactDates\Service\LabelMap;
-use OCA\ContactDates\Service\DateMerge;
-use OCA\ContactDates\Service\SyncService;
-use OCA\ContactDates\Service\EventBuilder;
+use OCA\ContactToDates\Service\SettingsService;
+use OCA\ContactToDates\Service\SyncPlan;
+use OCA\ContactToDates\Service\VCardUid;
+use OCA\ContactToDates\Service\TitleRenderer;
+use OCA\ContactToDates\Service\DateParts;
+use OCA\ContactToDates\Service\Defaults;
+use OCA\ContactToDates\Service\LabelMap;
+use OCA\ContactToDates\Service\DateMerge;
+use OCA\ContactToDates\Service\SyncService;
+use OCA\ContactToDates\Service\EventBuilder;
 use OCA\DAV\CalDAV\BirthdayService;
 use OCA\DAV\CalDAV\CalDavBackend;
 use OCA\DAV\CardDAV\CardDavBackend;
@@ -381,7 +381,7 @@ test('Aktivieren schaltet eingebauten Kalender nur für den Nutzer ab; Deaktivie
 	$e->sync->syncUser('alice');
 	eq('yes', $e->cfg->getUserValue('alice', 'dav', 'generateBirthdayCalendar', 'x'));
 	eq(['alice'], $e->bs->synced, 'eingebauter Kalender neu aufgebaut');
-	eq(null, $e->cal->getCalendarByUri('principals/users/alice', 'contact-dates'), 'App-Kalender weg');
+	ok(calGone($e, 'alice'), 'App-Kalender weg (Papierkorb)');
 });
 
 test('Hatte der Nutzer den eingebauten Kalender schon aus, bleibt er aus', function () {
@@ -550,7 +550,7 @@ test('0.3.0 Händische Einträge im Kalender bleiben beim Voll-Abgleich erhalten
 	$e->card->cards[1] = ['x.vcf' => card('ux', '1980-01-01')];
 	($e->enable)('alice', [1]);
 	$e->sync->syncUser('alice');
-	$cal = $e->cal->getCalendarByUri('principals/users/alice', 'contact-dates');
+	$cal = $e->cal->getCalendarByUri('principals/users/alice', 'contact_to_dates');
 	$e->cal->objects[$cal['id']]['meine-party.ics'] = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:party\r\nEND:VEVENT\r\nEND:VCALENDAR";
 	$e->cal->objects[$cal['id']]['ab1-handgemacht.ics'] = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:h2\r\nEND:VEVENT\r\nEND:VCALENDAR";
 	unset($e->card->cards[1]['x.vcf']);
@@ -612,20 +612,6 @@ test('0.3.0 Datumserkennung', function () {
 	eq(null, DateParts::parse('Geburtstag'));
 	eq('20270228', DateParts::inYear(['year' => 1996, 'month' => 2, 'day' => 29], 2027));
 	eq('20280229', DateParts::inYear(['year' => 1996, 'month' => 2, 'day' => 29], 2028));
-});
-
-test('0.3.0 Alte Einstellungen (fields) werden übernommen', function () {
-	$e = env();
-	$e->uc->setValueString('alice', 'contact_to_dates', 'settings', json_encode(
-		['enabled' => true, 'addressbooks' => [3], 'fields' => ['BDAY' => true, 'ANNIVERSARY' => false, 'DEATHDATE' => true, 'X-ABDATE' => false], 'reminder' => 'PT9H']));
-	$s = $e->settings->get('alice');
-	eq(true, $s['enabled']);
-	eq([3], $s['addressbooks']);
-	eq(false, $s['types']['ANNIVERSARY']['enabled']);
-	eq(true, $s['types']['DEATHDATE']['enabled']);
-	eq('recurring', $s['types']['BDAY']['mode']);
-	eq('PT9H', $s['reminder']);
-	ok(!isset($s['fields']), 'altes Feld entfernt');
 });
 
 test('0.3.0 Standardvorlagen folgen der Nutzersprache, bis gespeichert wird', function () {
@@ -739,6 +725,12 @@ test('0.4.0 Einstellungen: labels speichern, Standard leer, Altbestand ohne labe
 	eq([], $e->settings->get('bob')['labels'], 'Einstellungen aus 0.3 ohne labels');
 });
 
+/** Kalender weg oder im Papierkorb (so löscht die App seit 0.6.0) */
+function calGone($e, string $uid): bool {
+	$c = $e->cal->getCalendarByUri('principals/users/' . $uid, 'contact_to_dates');
+	return $c === null || !empty($c['{http://nextcloud.com/ns}deleted-at']);
+}
+
 function entry(string $type, ?string $date, bool $native, string $id): array {
 	return ['type' => $type, 'date' => $date === null ? null : DateParts::parse($date), 'native' => $native, 'id' => $id];
 }
@@ -833,45 +825,240 @@ test('0.4.2 {customlabel}: Kind mit eigenem Etikett auf der Karte eines Elternte
 	eq('🎂 Moritz Muster: Geburtstag (*2012)', TitleRenderer::render($tpl, $moritz + ['ordinal' => '', 'year' => '2012']), 'wiederkehrend');
 });
 
-test('0.5.0 Umbenennung: Einstellungen und eingebauter Kalender werden einmalig übernommen', function () {
+// ─── 0.5.2 Sicherheitskorrekturen ──────────────────────────────────────────
+
+test('0.5.2 Ausschalten: nur App-Termine → Kalender wird gelöscht', function () {
 	$e = env();
 	$e->card->addBook(1, 'alice', 'kontakte');
 	$e->card->cards[1] = ['a.vcf' => card('ua', '1980-01-01')];
-	// Stand der alten App "contactdates"
-	$e->uc->setValueString('alice', 'contactdates', 'settings', json_encode(['enabled' => true, 'addressbooks' => [1], 'reminder' => 'PT9H']));
-	$e->cfg->setUserValue('alice', 'contactdates', 'builtin_prev', 'yes');
-	$e->cfg->setUserValue('alice', 'dav', 'generateBirthdayCalendar', 'no');
-	$old = $e->cal->createCalendar('principals/users/alice', 'contact-dates', []);
-	$e->cal->objects[$old][SyncPlan::prefix(1, 'a.vcf') . '.ics'] = 'alt';
-	$e->cal->objects[$old]['handisch.ics'] = 'BEGIN:VEVENT';
-
-	$s = $e->settings->get('alice');
-	eq(true, $s['enabled']);
-	eq([1], $s['addressbooks']);
-	eq('PT9H', $s['reminder']);
-	ok($e->uc->getValueString('alice', 'contact_to_dates', 'settings') !== '', 'unter neuer ID gespeichert');
-	eq('yes', $e->cfg->getUserValue('alice', 'contact_to_dates', 'builtin_prev'), 'Zustand eingebauter Kalender übernommen');
-
+	($e->enable)('alice', [1]);
 	$e->sync->syncUser('alice');
-	eq(1, count($e->cal->calendars), 'kein zweiter Kalender');
-	ok(isset($e->cal->objects[$old]['handisch.ics']), 'händischer Eintrag bleibt');
-	ok(str_contains($e->cal->objects[$old][SyncPlan::prefix(1, 'a.vcf') . '.ics'], '1980-01-01'), 'Termin aktualisiert');
-
-	// danach gelten nur noch die neuen Einstellungen
-	$e->settings->set('alice', ['enabled' => false], [1]);
-	$e->uc->setValueString('alice', 'contactdates', 'settings', json_encode(['enabled' => true]));
-	eq(false, $e->settings->get('alice')['enabled'], 'keine zweite Übernahme');
-	$e->sync->syncUser('alice');
-	eq('yes', $e->cfg->getUserValue('alice', 'dav', 'generateBirthdayCalendar'), 'Ausschalten stellt eingebauten Kalender wieder her');
+	ok($e->cal->getCalendarByUri('principals/users/alice', 'contact_to_dates') !== null, 'Kalender angelegt');
+	$e->uc->setValueString('alice', 'contact_to_dates', 'settings', json_encode(['enabled' => false]));
+	$st = $e->sync->syncUser('alice');
+	ok(calGone($e, 'alice'), 'leerer Kalender in den Papierkorb');
+	eq('disabled', $st['state']);
+	eq(false, $st['calendarKept']);
 });
 
-test('0.5.1 Übernahme auch von 0.5.0 (contact2dates), neuere ID hat Vorrang', function () {
+test('0.5.2 Ausschalten: händische Termine bleiben, Kalender bleibt, Wiedereinschalten nutzt ihn weiter', function () {
 	$e = env();
-	$e->uc->setValueString('bob', 'contactdates', 'settings', json_encode(['enabled' => true, 'reminder' => 'PT9H']));
-	$e->uc->setValueString('bob', 'contact2dates', 'settings', json_encode(['enabled' => true, 'reminder' => '-PT15H']));
-	$e->cfg->setUserValue('bob', 'contact2dates', 'builtin_prev', 'no');
-	eq('-PT15H', $e->settings->get('bob')['reminder'], 'contact2dates vor contactdates');
-	eq('no', $e->cfg->getUserValue('bob', 'contact_to_dates', 'builtin_prev'));
+	$e->card->addBook(1, 'alice', 'kontakte');
+	$e->card->cards[1] = ['a.vcf' => card('ua', '1980-01-01'), 'b.vcf' => card('ub', '1990-02-02')];
+	($e->enable)('alice', [1]);
+	$e->sync->syncUser('alice');
+	$cal = $e->cal->getCalendarByUri('principals/users/alice', 'contact_to_dates');
+	$id = $cal['id'];
+	$e->cal->objects[$id]['meine-party.ics'] = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:party\nEND:VEVENT\nEND:VCALENDAR";
+	$fake = SyncPlan::prefix(1, 'a.vcf') . '-notiz.txt';                    // ähnlich, aber kein App-Format
+	$e->cal->objects[$id][$fake] = 'BEGIN:VEVENT';
+	eq(4, count($e->cal->objects[$id]));
+
+	$e->uc->setValueString('alice', 'contact_to_dates', 'settings', json_encode(['enabled' => false]));
+	$st = $e->sync->syncUser('alice');
+	$left = array_keys($e->cal->objects[$id] ?? []);
+	sort($left);
+	eq([$fake, 'meine-party.ics'], $left, 'nur App-Termine gelöscht');
+	ok(!calGone($e, 'alice'), 'Kalender bleibt');
+	eq(true, $st['calendarKept']);
+	eq('yes', $e->cfg->getUserValue('alice', 'dav', 'generateBirthdayCalendar', 'x'), 'eingebauter Kalender wieder an');
+
+	($e->enable)('alice', [1]);
+	$st = $e->sync->syncUser('alice');
+	eq($id, $e->cal->getCalendarByUri('principals/users/alice', 'contact_to_dates')['id'], 'derselbe Kalender');
+	eq(4, count($e->cal->objects[$id]), 'App-Termine wieder da, händische unverändert');
+	eq(false, $st['calendarKept'], 'Hinweis nach Wiedereinschalten zurückgesetzt');
+	eq(1, count($e->cal->calendars), 'kein zweiter Kalender');
+});
+
+test('0.5.2 Ausschalten: Löschfehler → Kalender bleibt, erneuter Versuch eingeplant', function () {
+	$e = env();
+	$e->card->addBook(1, 'alice', 'kontakte');
+	$e->card->cards[1] = ['a.vcf' => card('ua', '1980-01-01')];
+	($e->enable)('alice', [1]);
+	$e->sync->syncUser('alice');
+	$e->uc->setValueString('alice', 'contact_to_dates', 'settings', json_encode(['enabled' => false]));
+	$e->cal->failDelete = true;
+	$st = $e->sync->syncUser('alice');
+	ok(!calGone($e, 'alice'), 'Kalender nicht gelöscht');
+	eq(1, $st['writeFailures']);
+	ok(in_array('alice', $e->jobs->uids(), true), 'neuer Versuch eingeplant');
+	$e->cal->failDelete = false;
+	$e->sync->syncUser('alice');
+	ok(calGone($e, 'alice'), 'beim nächsten Lauf aufgeräumt');
+});
+
+test('0.5.2 isOwned: nur das vollständige App-Format', function () {
+	$h = SyncPlan::prefix(12, 'a.vcf');
+	foreach (['.ics', '-anniversary.ics', '-death.ics', '-abdate-hannes.ics', '-abdate-hannes-2.ics',
+		'-2028.ics', '-anniversary-2-2028.ics', '-abdate-12345678.ics', '-abdate-x-.ics', '-abdate-Alt_Format.ics'] as $end) {
+		ok(SyncPlan::isOwned($h . $end), "App-Objekt $end");
+	}
+	foreach ([$h, $h . '.ICS', $h . '.ics.bak', $h . '.icsx', $h . 'x.ics', $h . '-a/b.ics', $h . '-a.b.ics',
+		$h . "-a.ics\n", $h . '-ä.ics', 'ab0-' . md5('a') . '.ics', 'ab01-' . md5('a') . '.ics',
+		'ab1-' . strtoupper(md5('a')) . '.ics', 'ab1-' . substr(md5('a'), 0, 31) . '.ics', 'meine-party.ics',
+		'ab-' . md5('a') . '.ics', 'xab1-' . md5('a') . '.ics'] as $uri) {
+		ok(!SyncPlan::isOwned($uri), 'fremd: ' . json_encode($uri));
+	}
+});
+
+test('0.5.2 Plan: ähnlich benannte fremde Objekte werden nie gelöscht, fremde Namen nie angelegt', function () {
+	$h = SyncPlan::prefix(1, 'a.vcf');
+	$existing = [$h . '.ics.bak' => 'e', $h . '-notiz.txt' => 'e', $h . '.ics' => 'e'];
+	$p = SyncPlan::compute($existing, [], '', []);
+	eq([$h . '.ics'], $p['delete'], 'nur das echte App-Objekt');
+	$p = SyncPlan::compute([], [$h . '.ics' => 'A', 'meine-party.ics' => 'B', $h . '.ics.bak' => 'C'], '', []);
+	eq([$h . '.ics'], array_keys($p['create']), 'nur App-Format wird angelegt');
+});
+
+test('0.5.2 Gespeicherte Einstellungen werden beim Lesen geprüft', function () {
+	$e = env();
+	$e->uc->setValueString('alice', 'contact_to_dates', 'settings', json_encode([
+		'enabled' => 'ja', 'addressbooks' => [1, '2', -3, 0, 1, 'x', [5], 1.5, '3a'], 'yearsAhead' => 99, 'reminder' => 'P99D',
+		'mergeExactDates' => 'nein', 'labels' => ['a' => ['type' => 'FOO']],
+		'types' => ['BDAY' => ['enabled' => 1, 'mode' => 'täglich', 'template' => '{gibtsnicht}'],
+			'DEATHDATE' => ['enabled' => true, 'template' => '✝ {name}']],
+	]));
+	$s = $e->settings->get('alice');
+	eq(false, $s['enabled'], 'nur echtes true');
+	eq([1, 2], $s['addressbooks'], 'nur positive Zahlen, ohne Doppelte');
+	eq(2, $s['yearsAhead']);
+	eq(null, $s['reminder']);
+	eq(true, $s['mergeExactDates']);
+	eq([], $s['labels'], 'ungültige Zuordnung verworfen');
+	eq(true, $s['types']['BDAY']['enabled'], 'kein bool → Standard');
+	eq('recurring', $s['types']['BDAY']['mode']);
+	eq(Defaults::templates('en')['BDAY'], $s['types']['BDAY']['template'], 'ungültige Vorlage → Standard');
+	eq('✝ {name}', $s['types']['DEATHDATE']['template'], 'gültige Vorlage bleibt');
+	eq(true, $s['types']['DEATHDATE']['enabled']);
+});
+
+test('0.5.2 Titel: eingesetzte Werte werden nicht erneut ausgewertet', function () {
+	eq('{nickname} Max', TitleRenderer::render('[{name} ]{nickname}', ['name' => '{nickname}', 'nickname' => 'Max']));
+	eq('🎂 {age}: X', TitleRenderer::render('🎂 [{label}: ]{name}', ['label' => '{age}', 'name' => 'X', 'age' => '46']));
+	eq('A [b] {c}', TitleRenderer::render('{name}', ['name' => 'A [b] {c}']), 'Klammern im Namen bleiben');
+	eq('X', TitleRenderer::render('{name}[ ({age})]', ['name' => 'X', 'age' => '']), 'Gruppe entfällt weiterhin');
+	eq('X (46)', TitleRenderer::render('{name}[ ({age})]', ['name' => 'X', 'age' => '46']));
+});
+
+test('0.5.2 Vorlage: Steuerzeichen werden abgelehnt', function () {
+	foreach (["a\nb", "a\rb", "a\x0Bb", "a\x1Fb", "a\x7Fb", "a\x00b"] as $tpl) {
+		ok(TitleRenderer::validate($tpl) !== null, 'abgelehnt: ' . json_encode($tpl));
+	}
+	eq(null, TitleRenderer::validate("🎂\t{name}"), 'Tab erlaubt');
+});
+
+test('0.5.2 Zusammenführen: Datumsart der Gruppe gilt auch für den Ersatz', function () {
+	$g = DateMerge::merge([entry('DEATHDATE', '2010-11-02', true, 'nc'), entry('X-ABDATE', '2010-11-02', false, 'andere')], true);
+	eq('DEATHDATE', $g[0]['type']);
+	eq('X-ABDATE', $g[0]['members'][1]['type'], 'Ersatz selbst ist X-ABDATE, die Gruppe aber Todestag');
+	eq('BDAY', DateMerge::merge([entry('BDAY', '1980-01-01', true, 'a')])[0]['type']);
+});
+
+test('0.6.0 Kalender vom Nutzer gelöscht (Papierkorb) → wird wiederhergestellt statt unsichtbar beschrieben', function () {
+	$e = env();
+	$e->card->addBook(1, 'alice', 'kontakte');
+	$e->card->cards[1] = ['a.vcf' => card('ua', '1980-01-01')];
+	($e->enable)('alice', [1]);
+	$e->sync->syncUser('alice');
+	$cal = $e->cal->getCalendarByUri('principals/users/alice', 'contact_to_dates');
+	$e->cal->objects[$cal['id']]['eigener.ics'] = 'BEGIN:VEVENT';
+	$e->cal->deleteCalendar($cal['id']);                                  // Nutzer löscht in der Kalender-App
+	ok(!empty($e->cal->getCalendarByUri('principals/users/alice', 'contact_to_dates')['{http://nextcloud.com/ns}deleted-at']), 'im Papierkorb');
+	$e->card->cards[1]['b.vcf'] = card('ub', '1990-02-02');
+	$e->sync->syncUser('alice');
+	$after = $e->cal->getCalendarByUri('principals/users/alice', 'contact_to_dates');
+	ok(empty($after['{http://nextcloud.com/ns}deleted-at']), 'wiederhergestellt');
+	eq($cal['id'], $after['id'], 'derselbe Kalender');
+	eq(3, count($e->cal->objects[$cal['id']]), 'neuer Termin sichtbar, eigener Eintrag erhalten');
+	eq(1, count($e->cal->calendars));
+});
+
+test('0.6.0 Einzelnen App-Termin gelöscht (Papierkorb) → wird ohne Fehler neu angelegt', function () {
+	$e = env();
+	$e->card->addBook(1, 'alice', 'kontakte');
+	$e->card->cards[1] = ['a.vcf' => card('ua', '1980-01-01')];
+	($e->enable)('alice', [1]);
+	$e->sync->syncUser('alice');
+	$id = $e->cal->getCalendarByUri('principals/users/alice', 'contact_to_dates')['id'];
+	$uri = SyncPlan::prefix(1, 'a.vcf') . '.ics';
+	$e->cal->deleteCalendarObject($id, $uri);                             // Nutzer löscht in der Kalender-App
+	ok(isset($e->cal->trash[$id][$uri]) && !isset($e->cal->objects[$id][$uri]), 'im Papierkorb');
+	$st = $e->sync->syncUser('alice');
+	eq(0, $st['writeFailures'], 'kein Schreibfehler');
+	ok(isset($e->cal->objects[$id][$uri]), 'Termin wieder da');
+	ok(!isset($e->cal->trash[$id][$uri]), 'Papierkorb-Eintrag ersetzt');
+	$st = $e->sync->syncUser('alice');
+	eq(0, $st['writeFailures'], 'stabil');
+});
+
+test('0.6.0 Ausschalten → Papierkorb, Wiedereinschalten holt denselben Kalender zurück', function () {
+	$e = env();
+	$e->card->addBook(1, 'alice', 'kontakte');
+	$e->card->cards[1] = ['a.vcf' => card('ua', '1980-01-01')];
+	($e->enable)('alice', [1]);
+	$e->sync->syncUser('alice');
+	$id = $e->cal->getCalendarByUri('principals/users/alice', 'contact_to_dates')['id'];
+	$e->uc->setValueString('alice', 'contact_to_dates', 'settings', json_encode(['enabled' => false]));
+	$e->sync->syncUser('alice');
+	ok(calGone($e, 'alice'), 'im Papierkorb');
+	ok($e->cal->getCalendarByUri('principals/users/alice', 'contact_to_dates') !== null, 'nicht endgültig gelöscht');
+	($e->enable)('alice', [1]);
+	$st = $e->sync->syncUser('alice');
+	ok(!calGone($e, 'alice'), 'wieder sichtbar');
+	eq($id, $e->cal->getCalendarByUri('principals/users/alice', 'contact_to_dates')['id'], 'derselbe Kalender');
+	eq(1, count($e->cal->objects[$id]), 'Termin wieder da');
+	eq(0, $st['writeFailures']);
+});
+
+class TestOutput implements \OCP\Migration\IOutput {
+	public array $lines = [];
+	public function info($m) { $this->lines[] = $m; }
+	public function warning($m) { $this->lines[] = 'W: ' . $m; }
+}
+
+test('0.6.0 App wird deaktiviert: eingebauter Kalender zurück, App-Termine weg, Einstellungen bleiben', function () {
+	$e = env();
+	$e->card->addBook(1, 'alice', 'kontakte');
+	$e->card->cards[1] = ['a.vcf' => card('ua', '1980-01-01')];
+	($e->enable)('alice', [1]);
+	$e->sync->syncUser('alice');
+	eq('no', $e->cfg->getUserValue('alice', 'dav', 'generateBirthdayCalendar', 'x'));
+	$id = $e->cal->getCalendarByUri('principals/users/alice', 'contact_to_dates')['id'];
+	$e->cal->objects[$id]['eigener.ics'] = 'BEGIN:VEVENT';
+
+	$out = new TestOutput();
+	(new \OCA\ContactToDates\Migration\DeactivateAll($e->sync, $e->settings, $e->um, $e->cfg, $e->log))->run($out);
+	eq('yes', $e->cfg->getUserValue('alice', 'dav', 'generateBirthdayCalendar', 'x'), 'eingebauter Kalender wieder an');
+	eq(['eigener.ics'], array_keys($e->cal->objects[$id]), 'nur App-Termine entfernt');
+	eq(true, $e->settings->get('alice')['enabled'], 'Einstellung des Nutzers bleibt');
+	eq('disabled', $e->settings->getStatus('alice')['state']);
+	ok(str_contains($out->lines[0], '1 user'), 'nur Nutzer, die die App verwenden');
+
+	// Wiederaktivieren
+	$e->jobs->jobs = [];
+	(new \OCA\ContactToDates\Migration\QueueSyncAll($e->sync, $e->settings, $e->um))->run(new TestOutput());
+	eq(['alice'], $e->jobs->uids(), 'Abgleich eingeplant');
+	$e->sync->syncUser('alice');
+	eq('no', $e->cfg->getUserValue('alice', 'dav', 'generateBirthdayCalendar', 'x'), 'wieder aus');
+	eq(2, count($e->cal->objects[$id]), 'App-Termin wieder da');
+});
+
+test('0.6.0 Deaktivieren: Fehler bei einem Nutzer hält die anderen nicht auf', function () {
+	$e = env();
+	$e->card->addBook(1, 'alice', 'kontakte');
+	$e->card->addBook(2, 'bob', 'kontakte');
+	$e->card->cards[1] = ['a.vcf' => card('ua', '1980-01-01')];
+	$e->card->cards[2] = ['b.vcf' => card('ub', '1980-01-01')];
+	($e->enable)('alice', [1]);
+	($e->enable)('bob', [2]);
+	$e->sync->syncUser('alice');
+	$e->sync->syncUser('bob');
+	$e->lock->held['contact_to_dates/sync/alice'] = true;                 // alice gerade gesperrt
+	$e->cal->failDelete = true;
+	$out = new TestOutput();
+	(new \OCA\ContactToDates\Migration\DeactivateAll($e->sync, $e->settings, $e->um, $e->cfg, $e->log))->run($out);
+	eq('yes', $e->cfg->getUserValue('bob', 'dav', 'generateBirthdayCalendar', 'x'), 'bob trotzdem wiederhergestellt');
 });
 
 // ─── Ausführen ───────────────────────────────────────────────────────────

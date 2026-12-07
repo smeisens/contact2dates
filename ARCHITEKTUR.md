@@ -1,13 +1,13 @@
 # Contact2Dates (`contact_to_dates`) – Geburtstage & Jahrestage pro Adressbuch
 
-Nextcloud-App, **Version 0.5.1** (Ziel: Nextcloud 35), mit der jeder Nutzer selbst wählt,
+Nextcloud-App, **Version 0.6.0** (Ziel: Nextcloud 35), mit der jeder Nutzer selbst wählt,
 welche Adressbücher und welche Datumsarten in seinen Kalender
 „Geburtstage & Jahrestage" kommen. Apple-Datumsfelder (`itemN.X-ABDATE` +
 `itemN.X-ABLabel`) werden unterstützt.
 
-> Codeskizze: Die Struktur und das Zusammenspiel sind vollständig. Einzelne
-> Details (markiert mit `PRÜFEN`) müssen gegen die installierte
-> Nextcloud-Version getestet werden.
+> Stand: Auf Nextcloud 35 im Praxisbetrieb getestet (0.2.2–0.5.x), siehe
+> `tests/server/eventbuilder-check.php` und `TESTPLAN.md`. Die früheren
+> `PRÜFEN`-Markierungen sind erledigt (Signaturen, ETag = md5(ICS), Events).
 
 ## Legende
 
@@ -34,11 +34,12 @@ welche Adressbücher und welche Datumsarten in seinen Kalender
 | `SyncService::apply()`                           | NEU        | führt den Plan aus: löschen → ändern → anlegen              |
 | `OCA\DAV\Events\AddressBookDeletedEvent`, `AddressBookShareUpdatedEvent`, `CardMovedEvent` | VORHANDEN | Strukturänderungen → Voll-Abgleich der Betroffenen |
 | `OCP\Lock\ILockingProvider`                      | VORHANDEN  | Sperre pro Nutzer                                           |
-| `Command\Sync` (`occ contactdates:sync`)         | NEU        | Test und Fehlersuche                                        |
+| `Command\Sync` (`occ contact_to_dates:sync`)         | NEU        | Test und Fehlersuche                                        |
 | `EventBuilder::appleDates()`                     | NEU        | `X-ABDATE` + `X-ABLabel` auslesen                           |
 | `SettingsService`                                | NEU        | Einstellungen lesen/schreiben, Prüfung                      |
 | `SettingsController` + `PersonalSettings.vue`    | NEU        | Einstellungsseite                                           |
-| `Settings\PersonalSection`                       | NEU        | eigener Menüpunkt in den persönlichen Einstellungen         |
+| `Migration\DeactivateAll`, `QueueSyncAll`        | NEU (0.6.0) | Aufräumen beim Deaktivieren/Entfernen, Abgleich beim Aktivieren |
+| `Settings\PersonalSection`                       | NEU        | eigener Menüpunkt „Contact2Dates“ (persönl. Einstellungen)  |
 | `appinfo/info.xml`, `Application.php`            | NEU (Gerüst aus `nextcloud/app_template`) | Registrierung          |
 
 ## Zusammenspiel
@@ -50,7 +51,7 @@ welche Adressbücher und welche Datumsarten in seinen Kalender
                     └──────────────────────────────────────────────┬───────────────────────┘
                                                                    │ registerEventListener
                                                                    ▼
- ┌──────────── App contactdates ─────────────────────────────────────────────────────────────┐
+ ┌──────────── App contact_to_dates ─────────────────────────────────────────────────────────┐
  │                                                                                           │
  │  CardListener ──▶ SyncService::onCardChanged(abId, cardUri, cardData)                     │
  │                     │  1. affectedUsers(abId)      → Owner + Freigabe-Empfänger            │
@@ -81,7 +82,7 @@ Objekt-URI im Kalender = `ab<adressbuch-id>-<md5(karten-uri)><postfix>.ics`
 - **md5 (feste Länge):** Kein Prefix kann Anfang eines anderen sein. Ohne md5
   würde Karte `abc` beim Löschen auch die Termine von Karte `abc-def` treffen.
 - **Termin-UID** = vCard-UID + Postfix (vom BirthdayService). Fehlt die
-  vCard-UID (iPhone-Export), setzt `EventBuilder` stabil `contactdates-<prefix>`.
+  vCard-UID (iPhone-Export), setzt `EventBuilder` stabil `contact_to_dates-<prefix>`.
 - **Gleiche vCard-UID in zwei gewählten Adressbüchern** ergibt denselben Termin:
   `dedupeByUid()` behält nur einen, sonst würde Nextcloud mit `UidConflict`
   ablehnen.
@@ -100,7 +101,7 @@ Gleicher Hash bedeutet keine Schreiboperation, sodass Clients nichts neu synchro
 ## Eingebauter Geburtstagskalender
 
 Kein globales Abschalten nötig. Aktiviert ein Nutzer die App, merkt sie sich
-den bisherigen Wert (`contactdates/builtin_prev`), setzt
+den bisherigen Wert (`contact_to_dates/builtin_prev`), setzt
 `dav/generateBirthdayCalendar = no` **nur für ihn** und entfernt seinen
 `contact_birthdays`-Kalender. Deaktiviert er die App, wird **genau der vorherige
 Wert** wiederhergestellt. Hatte der Nutzer den eingebauten Kalender vorher
@@ -115,12 +116,12 @@ hat er beide Kalender. Das ist kein Fehler, nur doppelt.
 | Bereich | Verhalten |
 |---|---|
 | Fehler pro Karte | Eine nicht verarbeitbare Karte (oder ein nicht lesbares Adressbuch) wird übersprungen. **Ihre vorhandenen Termine bleiben unverändert** (geschützter Prefix), und sie wird beim nächsten Lauf erneut versucht. Alle anderen werden abgeglichen. Status `partial`, `lastSuccess` bleibt auf dem letzten fehlerfreien Lauf. |
-| Sperre | `contactdates/sync/<uid>` über `ILockingProvider`, Freigabe im `finally`. Bei belegter Sperre wird ein Voll-Abgleich eingeplant statt gewartet. Verwaiste Sperren verfallen über die TTL des Locking-Backends. |
+| Sperre | `contact_to_dates/sync/<uid>` über `ILockingProvider`, Freigabe im `finally`. Bei belegter Sperre wird ein Voll-Abgleich eingeplant statt gewartet. Verwaiste Sperren verfallen über die TTL des Locking-Backends. |
 | UID-Konflikt | Feste Regel: **kleinere Adressbuch-ID gewinnt**. Im Live-Pfad löst ein Konflikt einen Voll-Abgleich aus. `apply()` löscht immer zuerst, damit die UID frei ist. Wird der Gewinner gelöscht, erscheint der andere. |
 | Struktur-Events | Adressbuch gelöscht, Freigabe geändert/entzogen, Kontakt verschoben → `onStructureChanged()` → Voll-Abgleich (Job) für alle Betroffenen, **ein einziger Weg** statt Sonderlogik. Liefert ein Event nichts Verwertbares, werden alle aktiven Nutzer abgeglichen. |
 | Kalender | `ensureCalendar()` liest nach einem fehlgeschlagenen Anlegen erneut (paralleler Prozess) und wirft sonst eine klare Exception. Gelöscht wird nur ein Kalender, dessen `principaluri` und `uri` exakt passen. |
 | Einstellungen | Strikte Typprüfung, unbekannte Schlüssel → HTTP 400. |
-| Status | `state`, `lastAttempt`, `lastSuccess`, `contactsOk`, `contactsFailed`, `writeFailures`, `events`, `lastError` (nur Fehlerart und Objekt-Kennung, **keine Kontaktdaten**). Anzeige in der Einstellungsseite und mit `occ contactdates:sync <uid> --status`. |
+| Status | `state`, `lastAttempt`, `lastSuccess`, `contactsOk`, `contactsFailed`, `writeFailures`, `events`, `lastError` (nur Fehlerart und Objekt-Kennung, **keine Kontaktdaten**). Anzeige in der Einstellungsseite und mit `occ contact_to_dates:sync <uid> --status`. |
 | Frontend | Ladeanzeige, Fehler mit „Erneut laden“, abgelaufene Sitzung, nie zwei Speicher-Requests gleichzeitig, beim Verlassen wird eine offene Änderung sofort gespeichert statt verworfen. |
 | Job-Argumente | `SyncUserJob` prüft `uid`, `syncUser()` prüft, ob es den Nutzer gibt. |
 
@@ -146,32 +147,78 @@ Tests: `php tests/run.php`. Server-Tests: siehe `TESTPLAN.md`.
 | Alter | Modus pro Datumsart: `recurring` (ein Termin mit RRULE, wie bisher) oder `yearly` (Einzeltermine für 1–5 Jahre, ohne RRULE, UID `<basis>-<jahr>`, Objekt `…-<jahr>.ics`). Der Nachtlauf schiebt das Fenster am Jahreswechsel weiter. Bei unbekanntem Jahr gilt automatisch `recurring`. |
 | Datum | `DateParts` liest Jahr, Monat und Tag selbst (1604, `X-APPLE-OMIT-YEAR`, `--MMDD`). Der 29.02. landet in Nicht-Schaltjahren auf dem 28.02. |
 | Sprache | Intern Englisch (Tokens, Status, Logs). Oberfläche über `@nextcloud/l10n` + `l10n/de(_DE).js/json`, Rückfall Englisch. Standardvorlagen, Ordnungszahlen und Kalendername folgen der Nutzersprache. |
-| Einstellungen | Neues Schema `types[…] = {enabled, mode, template}`, `yearsAhead`. Einstellungen aus 0.1/0.2 (`fields`) werden beim Lesen übernommen. |
+| Einstellungen | Neues Schema `types[…] = {enabled, mode, template}`, `yearsAhead`. |
 | Objektnamen | Eigene iPhone-Daten nutzen jetzt das **rohe** Label (`-abdate-other` statt `-abdate-sonstiges`), damit sich die Namen bei einem Sprachwechsel nicht ändern. Beim ersten Abgleich nach dem Update werden diese Termine einmalig neu angelegt. |
 | Store | `info.xml` zweisprachig, `README.md`, `CHANGELOG.md`, `STORE.md` (Anleitung zur Veröffentlichung). |
 
-## Änderungen in 0.5.1 – App-ID `contact_to_dates`
+## Änderungen in 0.6.0 – Altlasten entfernt
+
+- Keine Übernahme von Einstellungen aus früheren App-IDs (`LEGACY_APP_IDS`,
+  `rawSettings()`) und aus 0.1/0.2 (`fields`) mehr.
+- PHP-Namespace `OCA\ContactToDates`, Kalender-URI `contact_to_dates`,
+  Ersatz-UID `contact_to_dates-<prefix>` (siehe „Name und Kennungen“).
+- Papierkorb: `CalDavBackend::getCalendarByUri()` liefert auch Kalender im
+  Papierkorb (keine Prüfung auf `deleted_at`, die Adresse bleibt belegt). Löschte
+  ein Nutzer den Kalender in der Kalender-App, schrieb die App unsichtbar weiter.
+  Jetzt: `{http://nextcloud.com/ns}deleted-at` gesetzt → `restoreCalendar()`.
+- Papierkorb bei Terminen: `getCalendarObjects()` blendet gelöschte Termine aus,
+  deren Adresse bleibt aber belegt; `createCalendarObject()` wirft dann
+  `Forbidden`. Ein vom Nutzer gelöschter App-Termin ließ sich so bei keinem
+  Abgleich neu anlegen. Jetzt: scheitert das Anlegen, prüft `getCalendarObject()` (sieht auch den
+  Papierkorb); liegt dort ein Objekt, wird es endgültig gelöscht und einmal neu
+  angelegt. Keine Zusatzabfrage im Normalfall. Betrifft nur Namen im App-Format.
+- App deaktiviert/entfernt: Aufräumschritt `Migration\DeactivateAll`
+  (`repair-steps/uninstall`, läuft laut Nextcloud bei Deaktivieren UND Entfernen,
+  beides über `AppManager::disableApp()`). Pro Nutzer mit `builtin_prev` oder
+  eingeschalteter App: `SyncService::deactivateUser()` = wie Ausschalten durch den
+  Nutzer, Einstellungen bleiben. Ohne diesen Schritt blieb der eingebaute
+  Geburtstagskalender nach dem Entfernen der App für immer aus.
+  `Migration\QueueSyncAll` (`repair-steps/install`) plant beim Aktivieren den
+  Abgleich für alle Nutzer mit eingeschalteter App ein.
+  Grenze: Läuft genau in diesem Moment ein Abgleich eines Nutzers (Sperre belegt),
+  wird dieser Nutzer übersprungen.
+- Ausschalten: leerer Kalender → Papierkorb (`deleteCalendar($id, false)`), nicht
+  endgültig, weil `getCalendarObjects()` gelöschte eigene Termine nicht sieht.
+
+## Änderungen in 0.5.2 – Prüfung und Sicherheitskorrekturen
+
+Anlass: externe Prüfung (ChatGPT) und anschließende eigene Durchsicht aller Dateien.
+
+| Bereich | Problem | Lösung |
+|---|---|---|
+| Ausschalten | `disableForUser()` löschte den ganzen Kalender, auch selbst eingetragene Termine (widersprach dem Hinweis in der Oberfläche) | Nur App-Termine löschen (gleiche Eigentumsprüfung wie beim Abgleich); Kalender nur löschen, wenn danach leer. Bleibt er, steht das im Status (`calendarKept`). Löschfehler → erneuter Versuch. |
+| Eigentumsprüfung | `isOwned()` prüfte nur den Anfang des Namens | Vollständig verankert: `ab<ID ≥ 1>-<32 hex>[-Endung].ics` mit `\z`. Endung bewusst großzügig, damit Termine aller Vorversionen erkannt bleiben. Zusätzlich: Anlegen nur von Namen in diesem Format. |
+| Einstellungsseite | Ältere Vorschau-Antwort konnte eine neuere überschreiben; nach Korrektur einer ungültigen Vorlage wurde nicht gespeichert | Laufende Nummer je Vorschau; Speichern wartet auf ausstehende Vorschauen und wird danach nachgeholt. |
+| Einstellungsseite | Etiketten wurden 1,5 s nach Adressbuch-Änderung neu geladen, evtl. vor dem Speichern | Neu laden nach erfolgreichem Speichern; überholte Antworten verwerfen. |
+| Build | Abhängig vom Ordnernamen; packte alles außer einer Ausschlussliste (Risiko: Schlüsseldatei im Paket) | Arbeitsordner mit festem Namen, Positivliste, Abbruch bei `*.key`/`*.pem`/`*.csr`, `npm ci` mit `package-lock.json`. |
+| Titel (eigene Durchsicht) | Zwei Durchgänge: eingesetzte Werte wurden erneut ausgewertet (Kontakt „{nickname}“ → „Max“) | Ein Durchgang über die Vorlage (Gruppe oder Token). |
+| Vorlagen (eigene Durchsicht) | Steuerzeichen \x0B–\x1F, \x7F erlaubt | Alle Steuerzeichen außer Tab abgelehnt. |
+| Einstellungen (eigene Durchsicht) | Gespeicherte Werte wurden beim Lesen nicht geprüft | `sanitize()`: Ungültiges → Standard. |
+| Nächtlicher Abgleich (eigene Durchsicht) | Fehler bei einem Nutzer brach die Schleife für alle folgenden ab (auch `--all`) | Fehler pro Nutzer abfangen und protokollieren (ohne Inhalte). |
+| Zusammenführen (eigene Durchsicht) | Sprang ein aufgenommenes „Andere“-Datum als Ersatz ein, galt dessen Vorlage statt der Gruppenart | `DateMerge` liefert die Art der Gruppe; `EventBuilder` nutzt sie. |
+
+Bewusst nicht umgesetzt: eigene Kennung in jedem Termin zusätzlich zum Namen.
+Dafür müsste jeder Abgleich jeden Termin einzeln laden; ein händisch angelegter
+Termin bekommt praktisch nie einen Namen im App-Format, und im eigenen Kalender
+könnte man ihn ohnehin direkt löschen.
+
+## Name und Kennungen (0.5.0–0.6.0)
 
 App-IDs im App Store dürfen nur Kleinbuchstaben und Unterstriche enthalten
-(Zertifikat-CN, Ordnername im Archiv). `contact2dates` war deshalb nicht
-zulässig. Neue ID `contact_to_dates`, Anzeigename bleibt „Contact2Dates“.
-Übernahme aus `LEGACY_APP_IDS = ['contact2dates', 'contactdates']`, neueste zuerst.
-Namespace, Kalender-URI und Ersatz-UID bleiben wie unten beschrieben unverändert.
+(Zertifikat-CN, Ordnername im Archiv). Seit 0.6.0 heißt alles einheitlich:
 
-## Änderungen in 0.5.0 – Umbenennung
+| Was | Wert |
+|---|---|
+| App-ID, Ordner, Routen, Übersetzungen, `occ`-Befehl, Sperre | `contact_to_dates` |
+| PHP-Namespace | `OCA\ContactToDates` |
+| Kalender-URI | `contact_to_dates` |
+| Ersatz-UID für Kontakte ohne UID | `contact_to_dates-<prefix>` |
+| Anzeigename | „Contact2Dates – Geburtstage & Jahrestage“ (Kalendername „Geburtstage & Jahrestage“) |
 
-| Was | Neu | Bewusst unverändert |
-|---|---|---|
-| App-ID, Ordner, Routen, Übersetzungen, `occ`-Befehl | `contact2dates` | |
-| Anzeigename | „Contact2Dates – Geburtstage & Jahrestage“ | Kalendername „Geburtstage & Jahrestage“ |
-| PHP-Namespace | | `OCA\ContactDates` → Hintergrundjobs der alten App laufen unter denselben Klassennamen weiter |
-| Kalender-URI | | `contact-dates` → bestehender Kalender inkl. händischer Einträge wird weiterverwendet |
-| Ersatz-UID für Kontakte ohne UID | | `contactdates-<prefix>` → keine Termine werden neu geschrieben |
-
-Übernahme: `SettingsService::rawSettings()` kopiert beim ersten Lesen einmalig
-`settings` (IUserConfig) und `builtin_prev` (IConfig) von `contactdates` nach
-`contact2dates`, solange unter der neuen ID nichts gespeichert ist.
-Voraussetzung: Die alte App ist deaktiviert, sonst schreiben zwei Apps in denselben Kalender.
+Es gibt keine Übernahme von Einstellungen oder Kalendern früherer App-IDs
+(0.6.0 bewusst entfernt, die App war noch nicht veröffentlicht). Beim Umstieg
+von einer Vorversion: alte App deaktivieren und entfernen, deren Kalender in der
+Kalender-App löschen, neue App installieren und neu einstellen.
 
 ## Änderungen in 0.4.2
 
@@ -232,13 +279,10 @@ keine iPhone-Jahrestage an.
 Neu: `tests/server/eventbuilder-check.php` prüft den echten `EventBuilder` auf
 dem Server gegen alle Testkontakte (8 erwartete Termine).
 
-## Vor dem ersten Test auf dem Server prüfen
+## Bei einer neuen Nextcloud-Hauptversion prüfen
 
 Siehe `TESTPLAN.md`, Teil B (auch für die Getter der Struktur-Events).
-
-
-Diese Signaturen stammen aus `CalDavBackend` und konnten nicht gegen den
-Quelltext geprüft werden:
+Für Nextcloud 35 ist das erledigt. Bei jeder neuen Hauptversion erneut:
 
 ```
 F=/var/www/nextcloud/apps/dav/lib/CalDAV/CalDavBackend.php
@@ -260,8 +304,9 @@ Abgleich unnötig neu geschrieben.
   Major-Update testen; `max-version` in `info.xml` anheben.
 - `buildDateFromContact()` respektiert `X-NC-EXCLUDE-FROM-BIRTHDAY-CALENDAR`.
   Solche Kontakte erscheinen auch hier nicht. Das ist gewollt, aber zu beachten.
-- Der Kalender gehört der App: Was Nutzer dort von Hand ändern, wird beim
-  nächsten Abgleich zurückgesetzt.
+- Von der App erzeugte Termine werden beim nächsten Abgleich zurückgesetzt,
+  wenn man sie von Hand ändert. Selbst eingetragene Termine bleiben erhalten
+  (seit 0.3.0 beim Abgleich, seit 0.5.2 auch beim Ausschalten).
 
 ## Reihenfolge der Umsetzung
 
